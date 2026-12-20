@@ -35,11 +35,52 @@ export function FloatingPipWindow({
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (!pipWindow) return;
+    const doc = pipWindow.document;
+    doc.title = "kefi — live captions";
+
+    const styleId = "kefi-pip-reset";
+    if (!doc.getElementById(styleId)) {
+      const style = doc.createElement("style");
+      style.id = styleId;
+      style.textContent = `
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body {
+          margin: 0;
+          padding: 0;
+          width: 100%;
+          height: 100%;
+          overflow: hidden;
+          background: #131315;
+          color: #F1F1EF;
+          color-scheme: dark;
+        }
+        .kefi-pip-scroll {
+          scrollbar-width: thin;
+          scrollbar-color: #2B2B30 transparent;
+        }
+        .kefi-pip-scroll::-webkit-scrollbar {
+          width: 6px;
+        }
+        .kefi-pip-scroll::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .kefi-pip-scroll::-webkit-scrollbar-thumb {
+          background: #2B2B30;
+          border-radius: 999px;
+        }
+        .kefi-pip-scroll::-webkit-scrollbar-thumb:hover {
+          background: #3F3F46;
+        }
+      `;
+      doc.head.appendChild(style);
+    }
+
     const id = setInterval(() => {
       setElapsedMs(Date.now() - startedAt);
     }, 500);
     return () => clearInterval(id);
-  }, [startedAt]);
+  }, [pipWindow, startedAt]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -52,7 +93,7 @@ export function FloatingPipWindow({
     setExpanded(next);
     if (pipWindow) {
       try {
-        pipWindow.resizeTo(460, next ? 240 : 88);
+        pipWindow.resizeTo(460, next ? 260 : 136);
       } catch {
         // Browser may disallow resizing in some modes.
       }
@@ -64,8 +105,8 @@ export function FloatingPipWindow({
   return createPortal(
     <div
       style={{
-        height: "100vh",
-        width: "100vw",
+        height: "100%",
+        width: "100%",
         display: "flex",
         flexDirection: "column",
         padding: "12px 14px",
@@ -134,6 +175,7 @@ export function FloatingPipWindow({
         <div
           style={{
             flex: 1,
+            minHeight: 0,
             display: "flex",
             flexDirection: "column",
             overflow: "hidden",
@@ -159,12 +201,15 @@ export function FloatingPipWindow({
 
           <div
             ref={scrollRef}
+            className="kefi-pip-scroll"
             style={{
               flex: 1,
+              minHeight: 0,
               overflowY: "auto",
+              overflowX: "hidden",
               fontSize: 13,
               lineHeight: 1.45,
-              paddingRight: 4,
+              paddingRight: 6,
             }}
           >
             {lines.length === 0 ? (
@@ -179,6 +224,7 @@ export function FloatingPipWindow({
                     margin: "0 0 6px 0",
                     color: line.isFinal ? "#F1F1EF" : "#9E9EA7",
                     fontStyle: line.isFinal ? "normal" : "italic",
+                    overflowWrap: "anywhere",
                   }}
                 >
                   <strong style={{ color: "#6FD1BD", fontWeight: 600 }}>

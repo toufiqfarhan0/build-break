@@ -163,6 +163,14 @@ export function WorkspaceShell({
         }
       ).documentPictureInPicture;
       const win = await pipApi.requestWindow({ width: 460, height: 240 });
+      win.document.documentElement.style.margin = "0";
+      win.document.documentElement.style.padding = "0";
+      win.document.documentElement.style.overflow = "hidden";
+      win.document.documentElement.style.background = "#131315";
+      win.document.body.style.margin = "0";
+      win.document.body.style.padding = "0";
+      win.document.body.style.overflow = "hidden";
+      win.document.body.style.background = "#131315";
       pipRef.current = win;
       setPipWindow(win);
       win.addEventListener("pagehide", () => {
