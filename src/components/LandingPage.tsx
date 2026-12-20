@@ -5,6 +5,7 @@ import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Check, Moon, Sun } from "lucide-react";
+import { SUPPORTED_LANGUAGES } from "@/lib/languages";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -41,12 +42,12 @@ const WORKFLOW_STEPS = [
   {
     step: "1",
     title: "Capture without a bot",
-    body: "Stream microphone audio directly over a short-lived AssemblyAI v3 token with live speaker labels, or drop an MP3, M4A, WAV, or WebM into Convex File Storage.",
+    body: "Capture browser tab audio mixed with your mic over a short-lived AssemblyAI v3 token with live speaker labels and floating captions — or drop an MP3, M4A, WAV, OGG, or WebM into Convex File Storage.",
   },
   {
     step: "2",
     title: "Diarize and summarize",
-    body: "Uploads submit non-blocking and poll every five seconds via Convex scheduler. When transcription finishes, AssemblyAI LLM Gateway weaves your notes and transcript into one recap.",
+    body: "Uploads submit non-blocking and poll every five seconds via Convex scheduler. When transcription finishes, AssemblyAI LLM Gateway weaves your notes and transcript into one recap with action items.",
   },
   {
     step: "3",
@@ -58,17 +59,17 @@ const WORKFLOW_STEPS = [
 const ARCHITECTURE_LANES = [
   {
     label: "Audio input",
-    detail: "Browser mic (16 kHz PCM) or uploaded file",
+    detail: "Tab + mic mix (16 kHz PCM) or uploaded file up to 250 MB",
     tech: "Web Audio / File Storage",
   },
   {
     label: "Speech engine",
-    detail: "Temporary 60s token or server-scheduled submit",
+    detail: "Temporary 60s token or server-scheduled submit (32 languages)",
     tech: "AssemblyAI STT 3.7",
   },
   {
     label: "Realtime state",
-    detail: "Schema, indexes, full-text search, speaker sync",
+    detail: "Schema, indexes, full-text search, live speaker sync",
     tech: "Convex Cloud",
   },
   {
@@ -80,20 +81,70 @@ const ARCHITECTURE_LANES = [
 
 const CAPABILITIES = [
   {
+    title: "Dual-channel tab + mic capture",
+    body: "Record YouTube, Google Meet, or Zoom tab audio mixed with your microphone into a single 16 kHz PCM stream. Local monitoring is muted at zero gain so there is no feedback, and echo cancellation is disabled when tab audio is active.",
+  },
+  {
+    title: "Always-on-top live captions",
+    body: "Pop out a Document Picture-in-Picture window on Chrome or Edge desktop that floats live speaker-labeled lines, detected language, timer, word count, and Stop & Summarize right over your call tab.",
+  },
+  {
     title: "Streaming speaker diarization",
-    body: "Powered by assemblyai-stt-3-7-realtime with speaker_labels enabled on the WebSocket. Partial turns never overwrite finalized lines, and mute sends silence frames so timestamps stay aligned.",
+    body: "Powered by assemblyai-stt-3-7-realtime with speaker_labels enabled on the WebSocket. Partial turns never overwrite finalized lines, and stopping sends a Terminate frame so the final sentence is preserved.",
   },
   {
     title: "Server-scheduled file uploads",
-    body: "Closing the browser tab right after an upload never orphans the job. attachAudio validates size and MIME type, cleans up replaced blobs, and kicks off non-blocking polling server-side.",
+    body: "Closing the browser tab right after an upload never orphans the job. attachAudio validates size and MIME type, cleans up replaced blobs, and kicks off non-blocking 5-second polling server-side in Convex.",
   },
   {
-    title: "Inline speaker renaming",
-    body: "Click any Speaker A label once to rename it across every utterance in the meeting. Changes propagate live to open tabs through Convex reactive queries.",
+    title: "Inline speaker renaming & ⌘K search",
+    body: "Click any Speaker A label once to rename it across every utterance — synced live to open tabs through Convex. Press ⌘K / Ctrl+K to search meeting titles, transcript lines, and summaries together.",
   },
   {
     title: "Markdown notes that do not drop edits",
-    body: "Write rough notes while the call runs. Pending debounced saves flush automatically on tab switch, unmount, and right before enhancing with AI. Export clean Markdown anytime.",
+    body: "Write rough notes while the call runs. Pending debounced saves flush automatically on tab switch, unmount, and right before enhancing with AI. Export clean Markdown with timestamps anytime.",
+  },
+];
+
+const QUICK_FACTS = [
+  { label: "Live streaming model", value: "assemblyai-stt-3-7-realtime" },
+  { label: "Upload STT model", value: "assemblyai-stt-3-7" },
+  { label: "Summary & Ask model", value: "qwen3.5-4b-32k-fast" },
+  { label: "Streaming token TTL", value: "60s mint · 30 min session cap" },
+  { label: "Upload audio limit", value: "250 MB · MP3, M4A, WAV, OGG, WebM" },
+  { label: "Streaming languages", value: "32 + automatic code-switching" },
+];
+
+const FAQS = [
+  {
+    question: "Do I need to invite a bot to my call?",
+    answer:
+      "No. kefi captures audio directly inside your browser using tab audio + your microphone, so no third-party bot ever joins your Google Meet, Zoom, or Teams meeting.",
+  },
+  {
+    question: "Why do Chrome and Edge work best for live recording?",
+    answer:
+      "Both support digital tab audio capture via getDisplayMedia and Document Picture-in-Picture floating captions. Firefox and Safari can still upload recordings, write notes, summarize, and run Ask Q&A.",
+  },
+  {
+    question: "Is my AssemblyAI API key exposed in the browser?",
+    answer:
+      "Never. ASSEMBLYAI_API_KEY lives exclusively inside Convex server actions. The browser only receives a scoped 60-second streaming token with non-STT products disabled and a 30-minute session cap.",
+  },
+  {
+    question: "How does multilingual transcription work?",
+    answer:
+      "Leave language on Auto to omit language_codes so AssemblyAI code-switches natively across all 32 supported languages (even mid-sentence). Pick a single language pill when you know the session language to steer accuracy.",
+  },
+  {
+    question: "What happens if I close the tab right after uploading?",
+    answer:
+      "Nothing breaks. Convex stores the audio file, schedules client.transcripts.submit() server-side, polls every 5 seconds until completion, writes diarized utterances, and automatically queues summary generation.",
+  },
+  {
+    question: "Does kefi require signing in to try?",
+    answer:
+      "No login wall is configured in this Build Break demo so judges can explore live immediately, load sample meetings, upload audio, and inspect source-cited Ask answers right away.",
   },
 ];
 
@@ -233,18 +284,6 @@ export function LandingPage() {
             kefi
           </Link>
 
-          <nav className="hidden items-center gap-8 text-[14px] text-muted md:flex">
-            <a href="#preview" className="transition-colors hover:text-ink">
-              Product
-            </a>
-            <a href="#workflow" className="transition-colors hover:text-ink">
-              How it works
-            </a>
-            <a href="#stack" className="transition-colors hover:text-ink">
-              Architecture
-            </a>
-          </nav>
-
           <div className="flex items-center gap-2.5">
             <button
               onClick={toggleTheme}
@@ -282,9 +321,10 @@ export function LandingPage() {
               data-hero-item
               className="mt-6 max-w-xl text-[17px] leading-[1.6] text-written md:text-[18.5px]"
             >
-              Record live from your microphone or upload any audio file. kefi
-              transcribes with speaker labels, writes clean summaries, and
-              answers questions with direct links to the line that was spoken.
+              Record browser tab + mic audio in 32 languages with floating live
+              captions, or upload any recording. kefi transcribes with speaker
+              labels, writes clean summaries, and answers questions with direct
+              links to the line that was spoken.
             </p>
 
             <div
@@ -560,7 +600,10 @@ export function LandingPage() {
               <span className="font-mono text-[12px] font-medium text-white/95">
                 04:18
               </span>
-              <span className="text-[12px] text-white/75">Live</span>
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10.5px] font-medium text-white/85">
+                Auto
+              </span>
+              <span className="text-[12px] text-white/75">Tab + Mic</span>
             </div>
           </div>
         </section>
@@ -643,6 +686,63 @@ export function LandingPage() {
                 </div>
               ))}
             </div>
+
+            <div
+              data-reveal-item
+              className="mt-8 grid grid-cols-1 gap-4 border-t border-band-line pt-8 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {QUICK_FACTS.map((fact) => (
+                <div key={fact.label}>
+                  <p className="text-[11.5px] font-medium text-band-muted">
+                    {fact.label}
+                  </p>
+                  <p className="mt-1 font-mono text-[13px] text-band-ink">
+                    {fact.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Supported languages band */}
+        <section className="border-b border-line py-24 md:py-28">
+          <div data-reveal-group className="mx-auto max-w-6xl px-6">
+            <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+              <div data-reveal-item>
+                <h2 className="font-display max-w-xl text-[clamp(1.9rem,3.4vw,2.75rem)] leading-[1.1] font-semibold tracking-[-0.03em] text-ink">
+                  32 languages, with native code-switching.
+                </h2>
+              </div>
+              <p
+                data-reveal-item
+                className="max-w-md text-[15px] leading-[1.6] text-written"
+              >
+                Leave language on <strong className="font-medium text-ink">Auto</strong>{" "}
+                to let AssemblyAI Streaming v3 follow speakers across languages
+                mid-sentence, or pick a single language pill to steer accuracy.
+              </p>
+            </div>
+
+            <div data-reveal-item className="mt-10 flex flex-wrap gap-2">
+              {SUPPORTED_LANGUAGES.map((lang) => (
+                <span
+                  key={lang.code}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-medium ${
+                    lang.code === "auto"
+                      ? "border-primary bg-primary text-primary-ink"
+                      : "border-line bg-float text-written"
+                  }`}
+                >
+                  <span>{lang.label}</span>
+                  {lang.code !== "auto" && (
+                    <span className="font-mono text-[10.5px] text-muted uppercase">
+                      {lang.code}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -668,6 +768,44 @@ export function LandingPage() {
                   </h3>
                   <p className="mt-2.5 max-w-lg text-[15px] leading-[1.6] text-written">
                     {cap.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Practical FAQ */}
+        <section className="border-t border-line py-24 md:py-32">
+          <div data-reveal-group className="mx-auto max-w-6xl px-6">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <h2
+                data-reveal-item
+                className="font-display max-w-lg text-[clamp(1.9rem,3.4vw,2.75rem)] leading-[1.1] font-semibold tracking-[-0.03em] text-ink"
+              >
+                Questions, answered.
+              </h2>
+              <p
+                data-reveal-item
+                className="max-w-sm text-[14.5px] leading-[1.6] text-muted"
+              >
+                How audio capture, security, multilingual streaming, and Convex
+                persistence work under the hood.
+              </p>
+            </div>
+
+            <div className="mt-14 grid grid-cols-1 gap-x-16 gap-y-10 md:grid-cols-2">
+              {FAQS.map((faq) => (
+                <div
+                  key={faq.question}
+                  data-reveal-item
+                  className="border-t border-line pt-5"
+                >
+                  <h3 className="font-display text-[17.5px] font-semibold tracking-[-0.02em] text-ink">
+                    {faq.question}
+                  </h3>
+                  <p className="mt-2 max-w-lg text-[14.5px] leading-[1.65] text-written">
+                    {faq.answer}
                   </p>
                 </div>
               ))}
