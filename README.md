@@ -4,7 +4,7 @@ Good calls happen fast — then you still have to remember who decided what, wri
 
 That’s why we built **Kefi**: calm, bot-free AI meeting notes powered by **Convex** and **AssemblyAI**. Record live tab + mic audio (with streaming speaker diarization, 32-language support, and optional always-on-top Picture-in-Picture live captions), upload an existing MP3/M4A/WAV/WebM recording, jot your own rough notes, get a structured summary with action items, and ask questions across one meeting, a folder, or your whole workspace — with clickable dotted-underline citations that jump straight to the exact transcript line.
 
-Repo: [github.com/toufiqfarhan0/build-break](https://github.com/toufiqfarhan0/build-break) · Convex deployment: `perceptive-jackal-110.convex.cloud` · Build log: [`hackathon.md`](hackathon.md).
+Live app: [kefi-nu.vercel.app](https://kefi-nu.vercel.app) · Repo: [github.com/toufiqfarhan0/build-break](https://github.com/toufiqfarhan0/build-break) · Convex prod: `kindhearted-gnu-990.convex.cloud` · Build log: [`hackathon.md`](hackathon.md).
 
 ## Table of contents
 
@@ -59,8 +59,9 @@ Build Break Week 1 asks for a **new app** built with **Convex** and **at least o
 
 | | |
 | --- | --- |
+| **Live app** | https://kefi-nu.vercel.app |
 | **GitHub repository** | https://github.com/toufiqfarhan0/build-break |
-| **Convex deployment** | `https://perceptive-jackal-110.convex.cloud` |
+| **Convex deployment** | `https://kindhearted-gnu-990.convex.cloud` (prod) |
 | **Build Break log** | [`hackathon.md`](hackathon.md) |
 | **UI/UX inspiration** | [frigadehq/yogurt](https://github.com/frigadehq/yogurt) (MIT) |
 | **AssemblyAI docs** | https://www.assemblyai.com/docs |
