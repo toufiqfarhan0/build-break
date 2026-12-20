@@ -17,8 +17,13 @@ Repo: [github.com/toufiqfarhan0/build-break](https://github.com/toufiqfarhan0/bu
 - [Quick start](#quick-start)
 - [How it works](#how-it-works)
 - [AssemblyAI in this application](#assemblyai-in-this-application)
-- [Convex backend and schema](#convex-backend-and-schema)
+- [Supported languages (32)](#supported-languages-32)
+- [Browser compatibility](#browser-compatibility)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Convex backend, schema, and API](#convex-backend-schema-and-api)
 - [End-to-end verification](#end-to-end-verification)
+- [Deploying to production](#deploying-to-production)
+- [Troubleshooting](#troubleshooting)
 - [Honesty: limitations and security](#honesty-limitations-and-security)
 - [Configuration](#configuration)
 - [Repository layout](#repository-layout)
@@ -140,15 +145,64 @@ flowchart LR
 
 Note: We follow AssemblyAI’s current coding-agent guidance — **raw `Authorization` header (no `Bearer` prefix)**, **no deprecated `auto_chapters`/`summarization`/`LeMUR` parameters**, explicit `{ type: "Terminate" }` handshake, and server-side-only API key handling.
 
-## Convex backend and schema
+## Supported languages (32)
+
+All streaming sessions use AssemblyAI Streaming v3 (`assemblyai-stt-3-7-realtime`), which supports native code-switching across **32 languages** with zero extra setup:
+
+- **Auto (default):** Omits `language_codes` so the model auto-detects and code-switches across languages (including mid-sentence). `language_detection: true` attaches the detected `language_code` to each finalized `Turn` so the live pill updates automatically.
+- **Single-language steering:** Selecting one language pill passes a single-element JSON array (`language_codes: ["<code>"]`) for streaming, or mutually exclusive `language_code` for pre-recorded uploads. Per AssemblyAI docs, single-code steering is more reliable than listing multiple codes, which can mis-transcribe accented speech.
+
+| Language | Code | Language | Code | Language | Code | Language | Code |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Afrikaans | `af` | Estonian | `et` | Italian | `it` | Portuguese | `pt` |
+| Arabic | `ar` | Finnish | `fi` | Japanese | `ja` | Romanian | `ro` |
+| Cantonese | `yue` | French | `fr` | Korean | `ko` | Russian | `ru` |
+| Catalan | `ca` | Galician | `gl` | Mandarin | `zh` | Spanish | `es` |
+| Danish | `da` | German | `de` | Marathi | `mr` | Swedish | `sv` |
+| Dutch | `nl` | Hebrew | `he` | Norwegian | `no` | Turkish | `tr` |
+| English | `en` | Hindi | `hi` | Norwegian Nynorsk | `nn` | Urdu | `ur` |
+| | | | | Persian | `fa` | Vietnamese | `vi` |
+| | | | | | | Xhosa | `xh` |
+| | | | | | | Zulu | `zu` |
+
+## Browser compatibility
+
+| Browser | Tab + Mic live capture (`getDisplayMedia`) | Document PiP live captions | File upload, Notes, Summary, Ask |
+| --- | --- | --- | --- |
+| **Chrome (desktop)** | Supported (check *"Also share tab audio"*) | Supported | Supported |
+| **Edge (desktop)** | Supported (check *"Also share tab audio"*) | Supported | Supported |
+| **Brave (desktop)** | Supported | Depends on Chromium flags | Supported |
+| **Firefox** | Not supported for tab audio | Not supported | Supported |
+| **Safari** | Not supported for tab audio | Not supported | Supported |
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `⌘K` / `Ctrl+K` | Open global full-text search across meeting titles, transcripts, and summaries |
+| `Escape` | Close active modal (`SessionSetupModal`, `UploadModal`, `SearchModal`) or floating Ask popover |
+
+## Convex backend, schema, and API
 
 | Table | Purpose | Indexes |
 | --- | --- | --- |
 | `folders` | Workspace folders (`name`, `icon`, `color`) | `by_createdAt` |
-| `meetings` | Meeting metadata, audio storage ref, transcript ID, speaker map, status | `by_updatedAt`, `by_folder`, `search_title` (full-text) |
+| `meetings` | Meeting metadata, audio storage ref, transcript ID, speaker map, status, language | `by_updatedAt`, `by_folder`, `search_title` (full-text) |
 | `transcriptSegments` | Ordered utterances with `speakerId`, `startMs`, `endMs`, `isFinal` | `by_meeting`, `search_text` (full-text filtered by `meetingId`) |
 | `notes` | Personal Markdown notes, AI summary, `actionItems[]` checklist | `by_meeting`, `search_summary` (full-text) |
 | `askMessages` | Scoped Q&A history (`meeting` / `folder` / `all`) with `citations[]` | `by_scope` |
+
+### Exported Convex functions
+
+| Module | Queries | Mutations | Actions (Node runtime) |
+| --- | --- | --- | --- |
+| `convex/folders.ts` | `list` | `create`, `rename`, `remove` | — |
+| `convex/meetings.ts` | `list`, `get`, `normalizeId`, `search`, `getInternal` | `create`, `rename`, `setFolder`, `renameSpeaker`, `finishRecording`, `markFailed`, `trash`, `restore`, `removePermanently`, `generateUploadUrl`, `attachAudio`, `setStatusInternal` | — |
+| `convex/transcript.ts` | `listByMeeting`, `listByMeetingInternal` | `upsertTurn`, `replaceAllInternal` | — |
+| `convex/notes.ts` | `getByMeeting`, `getByMeetingInternal` | `saveMine`, `toggleActionItem`, `saveSummaryInternal` | — |
+| `convex/ask.ts` | `listMessages`, `gatherContextInternal` | `clearThread`, `addMessageInternal` | — |
+| `convex/assemblyai.ts` | — | — | `createStreamingToken`, `transcribeUploadedAudio`, `transcribeUploadedAudioInternal`, `pollTranscriptionInternal`, `generateSummary`, `generateSummaryInternal`, `askMeetings` |
+| `convex/seed.ts` | — | `loadSampleWorkspace` | — |
 
 ## End-to-end verification
 
@@ -159,8 +213,39 @@ Verified locally against live Convex (`perceptive-jackal-110.convex.cloud`) and 
 - **Production build (`npm run build`):** Turbopack clean build (`/`, `/_not-found`, `/app`, `/meetings/[id]`).
 - **Security scan:** 0 secret matches in non-ignored files, 0 `console.log`, 0 `dangerouslySetInnerHTML`, `.env.local` gitignored.
 - **Independent code review:** Audited all `convex/` and `src/` files via `code-reviewer` subagent (17 findings triaged and fixed — streaming `Termination` flush, `AudioContext.resume()`, monotonic `upsertTurn`, server-scheduled non-blocking transcription, `NotesPane` unmount flush, `titleDraft` edit guard, scoped full-text Ask search, invalid route `normalizeId` + `error.tsx`, `<meeting_data>`/`<sources>` prompt-injection delimiters).
-- **Browser E2E (Chromium + Playwright):** Verified landing page, `/app` workspace, sample seeding, Convex persistence, notes autosave, transcript filter, live Ask with clickable citations, summary regeneration, `⌘K` search, live 2-speaker tab + mic capture, Document PiP modal toggle, **32-language pill expansion** in both `SessionSetupModal` and `UploadModal` (13/13 Playwright checks passed across light/dark themes, zero clipping, Escape closes), invalid route `Meeting not found`, and 0 console/page/network errors.
-- **Real audio upload pipeline E2E (7s total):** Uploaded a 444 KB spoken WAV (`kefi-e2e-test.wav`) to Convex File Storage → server-scheduled `assemblyai.submit()` (`assemblyai-stt-3-7`, `transcriptId: 7f22766b-cd2b-4019-b336-27a12f6154ee`, `11s`) → `Speaker A` diarized segment → LLM Gateway summary (`qwen3.5-4b-32k-fast`) + 3 extracted action items (`Cara`, `Ray`) → `removePermanently` cleanup.
+- **Browser E2E (Chromium + Playwright):** Verified landing page (`/` — minimal header with 0 nav links, 32-language pill band, technical quick-facts, 6 capabilities, 6-item FAQ, `hiddenRevealItems: 0`, `overflow: false`), `/app` workspace, sample seeding, Convex persistence, notes autosave, transcript filter, live Ask with clickable citations, summary regeneration, `⌘K` search, live 2-speaker tab + mic capture, Document PiP modal toggle, **32-language pill expansion** in both `SessionSetupModal` and `UploadModal` (13/13 Playwright checks passed across light/dark themes, zero clipping, Escape closes), invalid route `Meeting not found`, and 0 console/page/network errors.
+- **Real audio upload pipelines E2E:**
+  - 444 KB spoken WAV (`kefi-e2e-test.wav`, 7s total) → `assemblyai-stt-3-7` (`transcriptId: 7f22766b-cd2b-4019-b336-27a12f6154ee`, `11s`) → `Speaker A` diarized segment → LLM Gateway summary (`qwen3.5-4b-32k-fast`) + 3 extracted action items (`Cara`, `Ray`).
+  - 2.52 MB real multi-speaker MP3 (`Q4 Product Planning Meeting`, 14s total) → `assemblyai-stt-3-7` (`transcriptId: a74474cc-4ceb-41cf-9b4f-bdfdc32bce3e`, `2m 45s`) → audio playback, summary, 2 action items, and Ask citation jump (`0:00`).
+
+## Deploying to production
+
+1. **Deploy Convex backend:**
+   ```bash
+   npx convex deploy
+   ```
+2. **Set production secrets on Convex (never in client env vars):**
+   ```bash
+   npx convex env set --prod ASSEMBLYAI_API_KEY <your-assemblyai-key>
+   npx convex env set --prod ASSEMBLYAI_LLM_MODEL qwen3.5-4b-32k-fast
+   ```
+3. **Deploy Next.js to Vercel:**
+   - Connect `https://github.com/toufiqfarhan0/build-break`.
+   - Set `NEXT_PUBLIC_CONVEX_URL` (and `NEXT_PUBLIC_CONVEX_SITE_URL`) to your production Convex deployment URL.
+   - Do **not** set `ASSEMBLYAI_API_KEY` in Vercel client variables — it belongs in Convex only.
+4. **Build Break checklist:**
+   - Confirm the GitHub repository is **Public**.
+   - Update `Live app:` in [`hackathon.md`](hackathon.md) with your live URL.
+   - Submit at [buildbreak.sh/submit](https://buildbreak.sh/submit) before the weekly deadline.
+
+## Troubleshooting
+
+- **Tab audio is silent or missing during live recording:** In Chrome's share picker, select the **Chrome Tab** (not *Entire Screen* or *Window*) and make sure **"Also share tab audio"** is checked. Echo cancellation is automatically disabled when tab audio is present so browser playback is not stripped out.
+- **`Concurrent session limit reached (Code 3009 / 1008)`:** AssemblyAI enforces a limit on simultaneous live streaming sessions per key. Close any lingering tabs/recordings and wait a few seconds before retrying.
+- **`Your account does not have access to this LLM Gateway model` (HTTP 400):** Some AssemblyAI accounts restrict higher-tier Gateway models (`gemini-2.5-flash`, `claude-sonnet-4-6`, etc.). Leave `ASSEMBLYAI_LLM_MODEL` unset or set it to `qwen3.5-4b-32k-fast`.
+- **Document PiP checkbox is disabled:** Document Picture-in-Picture requires **Chrome or Edge desktop**. Live recording still works in the main tab or floating dark recorder pill without PiP.
+- **No favicon or logo icon:** Intentional design choice — Kefi uses a pure `kefi` wordmark and `icons: { icon: "data:," }` in `src/app/layout.tsx` to prevent browser `/favicon.ico` 404s.
+- **Hydration mismatch from browser extensions:** Extensions like ColorZilla inject attributes (`cz-shortcut-listen`) onto `<body>` before hydration. Both `<html>` and `<body>` use `suppressHydrationWarning` to prevent false Next.js warnings.
 
 ## Honesty: limitations and security
 
@@ -174,6 +259,7 @@ See [`.env.example`](.env.example):
 
 - `CONVEX_DEPLOYMENT` — set automatically by `npx convex dev`
 - `NEXT_PUBLIC_CONVEX_URL` — public Convex cloud URL
+- `NEXT_PUBLIC_CONVEX_SITE_URL` — public Convex HTTP actions URL (set automatically by `npx convex dev`)
 - `ASSEMBLYAI_API_KEY` — **Convex backend secret only** (`npx convex env set ASSEMBLYAI_API_KEY ...`)
 - `ASSEMBLYAI_LLM_MODEL` *(optional)* — defaults to `qwen3.5-4b-32k-fast`
 
