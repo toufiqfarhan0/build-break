@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Unified Kefi Pine + Warm Paper neutral ramp (WCAG AA/AAA measured in both themes) */
+:root {
+  --bg: #f9f9f8;
+  --chrome: #f0f0ee;
+  --card: #f3f3f1;
+  --float: #ffffff;
+  --ink: #18181b;
+  --muted: #595962;
+  --written: #3f3f46;
+  --line: #e2e2de;
+  --line-strong: #d1d1cc;
+  --accent: #0e5a4c;
+  --accent-hover: #0a463b;
+  --accent-soft: #e6f2ef;
+  --primary: #0e5a4c;
+  --primary-ink: #ffffff;
+  --pill: #181a19;
+  --pill-ink: #f6f8f7;
+  --pill-accent: #56c2ac;
+  --status-live: #166534;
+  --danger: #9f1e35;
+  --danger-soft: #fbeaed;
+  --row-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --selected: #e4e4e0;
+  --band-bg: #131315;
+  --band-surface: #1a1a1d;
+  --band-ink: #f1f1ef;
+  --band-muted: #9e9ea7;
+  --band-line: #2b2b30;
+  --shadow-float: 0 18px 48px rgba(24, 24, 27, 0.12), 0 2px 6px rgba(24, 24, 27, 0.06);
+  --shadow-soft: 0 1px 2px rgba(24, 24, 27, 0.04);
+}
+
+.dark {
+  --bg: #131315;
+  --chrome: #1a1a1d;
+  --card: #19191c;
+  --float: #1e1e22;
+  --ink: #f1f1ef;
+  --muted: #9e9ea7;
+  --written: #c8c8ce;
+  --line: #2b2b30;
+  --line-strong: #393940;
+  --accent: #6fd1bd;
+  --accent-hover: #83dac8;
+  --accent-soft: #182c28;
+  --primary: #56c2ac;
+  --primary-ink: #091a16;
+  --pill: #1f2322;
+  --pill-ink: #f4f7f6;
+  --pill-accent: #6fd1bd;
+  --status-live: #86efac;
+  --danger: #f9a8b6;
+  --danger-soft: #3a1f25;
+  --row-hover: color-mix(in srgb, var(--ink) 7%, transparent);
+  --selected: #27272c;
+  --band-bg: #0c0c0e;
+  --band-surface: #141417;
+  --band-ink: #f1f1ef;
+  --band-muted: #9e9ea7;
+  --band-line: #26262b;
+  --shadow-float: 0 20px 52px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+@theme inline {
+  --font-sans: var(--font-body), "Instrument Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: var(--font-display), "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-bg: var(--bg);
+  --color-chrome: var(--chrome);
+  --color-card: var(--card);
+  --color-float: var(--float);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-written: var(--written);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-status-live: var(--status-live);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-band-bg: var(--band-bg);
+  --color-band-surface: var(--band-surface);
+  --color-band-ink: var(--band-ink);
+  --color-band-muted: var(--band-muted);
+  --color-band-line: var(--band-line);
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  letter-spacing: -0.012em;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+*:hover {
+  scrollbar-color: color-mix(in srgb, var(--muted) 28%, transparent) transparent;
+}
+
+/* Crisp shared button focus ring across landing and workspace */
+:is(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.kefi-pill {
+  background: linear-gradient(#242927, #161918 42px) border-box var(--pill);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 14px 36px -8px rgba(0, 0, 0, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.25);
+  color: var(--pill-ink);
+}
+
+.citation-link {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+.citation-link:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
