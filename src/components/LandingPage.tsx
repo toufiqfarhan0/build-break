@@ -911,14 +911,6 @@ export function LandingPage() {
             >
               GitHub
             </a>
-            <a
-              href="https://buildbreak.sh"
-              target="_blank"
-              rel="noreferrer"
-              className="transition-colors hover:text-ink"
-            >
-              Build Break
-            </a>
           </div>
         </div>
       </footer>
