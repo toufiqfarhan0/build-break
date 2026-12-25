@@ -6,7 +6,12 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Check, Moon, Sun } from "lucide-react";
 import { SUPPORTED_LANGUAGES } from "@/lib/languages";
-import { AssemblyAiLogo, ConvexLogo } from "./PartnerLogos";
+import {
+  AssemblyAiLogo,
+  ConvexLogo,
+  FirecrawlLogo,
+  SentryLogo,
+} from "./PartnerLogos";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -357,7 +362,7 @@ export function LandingPage() {
 
             <div
               data-hero-item
-              className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-[12.5px] text-muted"
+              className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2.5 text-[12.5px] text-muted"
             >
               <span>Powered by</span>
               <a
@@ -376,6 +381,24 @@ export function LandingPage() {
                 className="inline-flex items-center text-ink opacity-85 transition-opacity hover:opacity-100"
               >
                 <AssemblyAiLogo size="sm" />
+              </a>
+              <span className="h-3.5 w-px bg-line-strong" aria-hidden="true" />
+              <a
+                href="https://www.firecrawl.dev"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center text-ink opacity-85 transition-opacity hover:opacity-100"
+              >
+                <FirecrawlLogo size="sm" />
+              </a>
+              <span className="h-3.5 w-px bg-line-strong" aria-hidden="true" />
+              <a
+                href="https://sentry.io"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center text-ink opacity-85 transition-opacity hover:opacity-100"
+              >
+                <SentryLogo size="sm" />
               </a>
             </div>
           </div>
@@ -701,7 +724,7 @@ export function LandingPage() {
 
             <div
               data-reveal-item
-              className="mt-10 flex flex-wrap items-center gap-6"
+              className="mt-10 flex flex-wrap items-center gap-4"
             >
               <a
                 href="https://www.convex.dev"
@@ -718,6 +741,22 @@ export function LandingPage() {
                 className="inline-flex items-center rounded-xl border border-band-line bg-band-surface px-4 py-2.5 text-band-ink transition-opacity hover:opacity-90"
               >
                 <AssemblyAiLogo size="md" />
+              </a>
+              <a
+                href="https://www.firecrawl.dev"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center rounded-xl border border-band-line bg-band-surface px-4 py-2.5 text-band-ink transition-opacity hover:opacity-90"
+              >
+                <FirecrawlLogo size="md" />
+              </a>
+              <a
+                href="https://sentry.io"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center rounded-xl border border-band-line bg-band-surface px-4 py-2.5 text-band-ink transition-opacity hover:opacity-90"
+              >
+                <SentryLogo size="md" />
               </a>
             </div>
 
