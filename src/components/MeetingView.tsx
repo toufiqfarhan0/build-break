@@ -192,6 +192,8 @@ export function MeetingView({
       speakers: meeting.speakers,
       summary: note?.summary,
       mine: note?.mine,
+      decisions: note?.decisions,
+      verification: note?.verification,
       actionItems: note?.actionItems,
       segments,
     });
@@ -468,6 +470,7 @@ export function MeetingView({
             summary={note?.summary ?? ""}
             actionItems={note?.actionItems ?? []}
             decisions={note?.decisions ?? []}
+            droppedClaims={note?.droppedClaims ?? []}
             verification={note?.verification}
             summaryStatus={note?.summaryStatus ?? "idle"}
             summaryError={

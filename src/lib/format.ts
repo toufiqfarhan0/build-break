@@ -113,7 +113,9 @@ export function buildMeetingMarkdown(input: {
   speakers: Speaker[];
   summary?: string;
   mine?: string;
-  actionItems?: Array<{ text: string; owner?: string; done: boolean }>;
+  decisions?: Array<{ text: string; quote: string; speakerLabel?: string }>;
+  verification?: { mode: string; verifiedCount: number; totalProposed: number; droppedCount: number };
+  actionItems?: Array<{ text: string; owner?: string; done: boolean; quote?: string; quoteVerified?: boolean }>;
   segments: Array<{ speakerId: string; startMs: number; text: string }>;
 }): string {
   const speakerMap = new Map(input.speakers.map((s) => [s.id, s.label]));
@@ -124,6 +126,11 @@ export function buildMeetingMarkdown(input: {
     ...(input.speakers.length > 0
       ? [`**Speakers:** ${input.speakers.map((s) => s.label).join(", ")}`]
       : []),
+    ...(input.verification && input.verification.mode === "quote-checked"
+      ? [
+          `**Verification:** Checked by code — ${input.verification.verifiedCount} of ${input.verification.totalProposed} claims backed by verbatim quotes (${input.verification.droppedCount} blocked)`,
+        ]
+      : []),
     "",
   ];
 
@@ -131,12 +138,22 @@ export function buildMeetingMarkdown(input: {
     lines.push("## Summary", "", input.summary.trim(), "");
   }
 
+  if (input.decisions && input.decisions.length > 0) {
+    lines.push("## Verified decisions", "");
+    for (const dec of input.decisions) {
+      const who = dec.speakerLabel ? ` (${dec.speakerLabel})` : "";
+      lines.push(`- ${dec.text} — _"${dec.quote}"_${who}`);
+    }
+    lines.push("");
+  }
+
   if (input.actionItems && input.actionItems.length > 0) {
     lines.push("## Action items", "");
     for (const item of input.actionItems) {
       const box = item.done ? "x" : " ";
       const owner = item.owner ? ` _(${item.owner})_` : "";
-      lines.push(`- [${box}] ${item.text}${owner}`);
+      const tag = item.quoteVerified ? " [verified]" : "";
+      lines.push(`- [${box}] ${item.text}${owner}${tag}`);
     }
     lines.push("");
   }

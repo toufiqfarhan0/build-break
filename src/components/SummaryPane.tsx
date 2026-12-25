@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import {
+  AlertTriangle,
   Check,
   CheckSquare,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
   Loader2,
@@ -13,14 +16,27 @@ import {
   Sparkles,
   Square,
 } from "lucide-react";
-import type { ActionItem, Decision, VerificationReport } from "@/lib/types";
+import type {
+  ActionItem,
+  Decision,
+  DropReason,
+  DroppedClaim,
+  VerificationReport,
+} from "@/lib/types";
 import { formatTimestamp } from "@/lib/format";
 import { MarkdownBlock } from "./MarkdownBlock";
+
+function dropReasonLabel(reason: DropReason): string {
+  if (reason === "missing_quote") return "Missing quote";
+  if (reason === "too_short") return "Quote under 4 words";
+  return "Quote not found verbatim";
+}
 
 export function SummaryPane({
   summary,
   actionItems,
   decisions = [],
+  droppedClaims = [],
   verification,
   summaryStatus,
   summaryError,
@@ -34,6 +50,7 @@ export function SummaryPane({
   summary: string;
   actionItems: ActionItem[];
   decisions?: Decision[];
+  droppedClaims?: DroppedClaim[];
   verification?: VerificationReport;
   summaryStatus: "idle" | "generating" | "ready" | "error";
   summaryError?: string;
@@ -45,6 +62,7 @@ export function SummaryPane({
   onDownloadMarkdown: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [showDropped, setShowDropped] = useState(false);
 
   const handleCopy = async () => {
     await onCopyMarkdown();
@@ -133,26 +151,81 @@ export function SummaryPane({
       {/* Proof-by-Quote verification receipt */}
       {verification && (
         <div
-          className={`flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[12px] ${
+          className={`rounded-xl border px-3.5 py-2.5 text-[12px] ${
             verification.mode === "quote-checked"
               ? "border-accent/30 bg-accent-soft/70 text-ink"
               : "border-line bg-card/70 text-written"
           }`}
         >
-          {verification.mode === "quote-checked" ? (
-            <ShieldCheck className="h-4 w-4 shrink-0 text-accent" />
-          ) : (
-            <ShieldAlert className="h-4 w-4 shrink-0 text-muted" />
-          )}
-          <span className="font-medium">
-            {verification.mode === "quote-checked"
-              ? `Checked by code · ${verification.verifiedCount} of ${verification.totalProposed} claims backed by verbatim quotes`
-              : "Checklist fallback · quotes were not attached to this run"}
-          </span>
-          {verification.mode === "quote-checked" && verification.droppedCount > 0 && (
-            <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger">
-              {verification.droppedCount} unverified dropped
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {verification.mode === "quote-checked" ? (
+                <ShieldCheck className="h-4 w-4 shrink-0 text-accent" />
+              ) : (
+                <ShieldAlert className="h-4 w-4 shrink-0 text-muted" />
+              )}
+              <span className="font-medium">
+                {verification.mode === "quote-checked"
+                  ? `Checked by code · ${verification.verifiedCount} of ${verification.totalProposed} claims backed by verbatim quotes`
+                  : "Checklist fallback · quotes were not attached to this run"}
+              </span>
+              {verification.mode === "quote-checked" &&
+                (verification.negationWarningCount ?? 0) > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                    <AlertTriangle className="h-3 w-3" />
+                    {verification.negationWarningCount} negation check
+                  </span>
+                )}
+            </div>
+
+            {verification.mode === "quote-checked" &&
+              verification.droppedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowDropped((v) => !v)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-medium text-danger hover:opacity-90"
+                >
+                  <span>{verification.droppedCount} blocked by code</span>
+                  {droppedClaims.length > 0 &&
+                    (showDropped ? (
+                      <ChevronUp className="h-3 w-3" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3" />
+                    ))}
+                </button>
+              )}
+          </div>
+
+          {/* Audit drawer showing exact claims blocked by deterministic code */}
+          {showDropped && droppedClaims.length > 0 && (
+            <div className="mt-3 space-y-2 border-t border-line/70 pt-2.5">
+              <p className="text-[11px] font-medium text-muted">
+                Rejected before saving — these AI-proposed claims lacked a verbatim 4+ word quote:
+              </p>
+              {droppedClaims.map((dc, idx) => (
+                <div
+                  key={`${dc.kind}-${idx}`}
+                  className="rounded-lg border border-danger/25 bg-float/90 px-3 py-2 text-[11.5px]"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-danger">
+                      {dc.kind}
+                    </span>
+                    <span className="font-medium text-ink line-through decoration-danger/60">
+                      {dc.text}
+                    </span>
+                    <span className="ml-auto text-[10.5px] font-medium text-danger">
+                      {dropReasonLabel(dc.reason)}
+                    </span>
+                  </div>
+                  {dc.attemptedQuote && (
+                    <p className="mt-1 text-[11px] text-muted italic">
+                      Attempted quote: &ldquo;{dc.attemptedQuote}&rdquo;
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -180,13 +253,23 @@ export function SummaryPane({
                 key={dec.id}
                 className="rounded-lg border border-line/80 bg-bg/60 px-3.5 py-2.5"
               >
-                <p className="text-[13.5px] font-medium leading-snug text-ink">
-                  {dec.text}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[13.5px] font-medium leading-snug text-ink">
+                    {dec.text}
+                  </p>
+                  {dec.negationRisk && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-800 dark:text-amber-200">
+                      <AlertTriangle className="h-3 w-3" />
+                      Check negation
+                    </span>
+                  )}
+                </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
                   <span className="inline-flex items-start gap-1 text-written italic">
                     <Quote className="mt-0.5 h-3 w-3 shrink-0 text-accent" />
-                    <span>&ldquo;{dec.quote}&rdquo;</span>
+                    <span>
+                      &ldquo;{dec.negationRisk && dec.contextSnippet ? dec.contextSnippet : dec.quote}&rdquo;
+                    </span>
                   </span>
                   {dec.startMs !== undefined && onJumpToQuote ? (
                     <button
@@ -254,11 +337,19 @@ export function SummaryPane({
                           Verified
                         </span>
                       )}
+                      {item.negationRisk && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-800 dark:text-amber-200">
+                          <AlertTriangle className="h-3 w-3" />
+                          Check negation
+                        </span>
+                      )}
                     </div>
 
                     {item.quote && (
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
-                        <span className="italic">&ldquo;{item.quote}&rdquo;</span>
+                        <span className="italic">
+                          &ldquo;{item.negationRisk && item.contextSnippet ? item.contextSnippet : item.quote}&rdquo;
+                        </span>
                         {item.startMs !== undefined && onJumpToQuote ? (
                           <button
                             onClick={() =>

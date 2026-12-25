@@ -34,6 +34,15 @@ export interface Speaker {
   label: string;
 }
 
+export type DropReason = "missing_quote" | "too_short" | "not_verbatim";
+
+export interface DroppedClaim {
+  kind: "action" | "decision";
+  text: string;
+  reason: DropReason;
+  attemptedQuote?: string;
+}
+
 export interface ActionItem {
   id: string;
   text: string;
@@ -41,6 +50,8 @@ export interface ActionItem {
   done: boolean;
   quote?: string;
   quoteVerified?: boolean;
+  contextSnippet?: string;
+  negationRisk?: boolean;
   startMs?: number;
   speakerLabel?: string;
   source?: QuoteSource;
@@ -51,6 +62,8 @@ export interface Decision {
   text: string;
   quote: string;
   quoteVerified: boolean;
+  contextSnippet?: string;
+  negationRisk?: boolean;
   startMs?: number;
   speakerLabel?: string;
   source: QuoteSource;
@@ -61,6 +74,7 @@ export interface VerificationReport {
   totalProposed: number;
   verifiedCount: number;
   droppedCount: number;
+  negationWarningCount?: number;
   checkedAt: number;
 }
 
