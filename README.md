@@ -2,9 +2,9 @@
 
 Good calls happen fast — then you still have to remember who decided what, write the recap, and dig through recordings a week later. Nobody wants a third-party bot awkwardly joining their client call just to take notes.
 
-That’s why we built **Kefi**: calm, bot-free AI meeting notes powered by **Convex** and **AssemblyAI**. Record live tab + mic audio (with streaming speaker diarization, 32-language support, and optional always-on-top Picture-in-Picture live captions), upload an existing MP3/M4A/WAV/WebM recording, jot your own rough notes, get a structured summary with action items, and ask questions across one meeting, a folder, or your whole workspace — with clickable dotted-underline citations that jump straight to the exact transcript line.
+That’s why we built **Kefi**: calm, bot-free AI meeting notes hosted directly on **Convex** and powered by **AssemblyAI**, **Firecrawl**, and **Sentry**. Record live tab + mic audio in 32 languages (with streaming speaker diarization and floating Picture-in-Picture captions), upload recordings, import public pre-read URLs via Firecrawl, and get summaries where **every decision and action item must match a verbatim quote checked by plain code** — no hallucinated tasks, no mystery owners, no bot joining your call.
 
-Live app: [kefi-nu.vercel.app](https://kefi-nu.vercel.app) · Repo: [github.com/toufiqfarhan0/build-break](https://github.com/toufiqfarhan0/build-break) · Convex prod: `kindhearted-gnu-990.convex.cloud` · Build log: [`hackathon.md`](hackathon.md).
+Live app: [kindhearted-gnu-990.convex.site](https://kindhearted-gnu-990.convex.site) · Repo: [github.com/toufiqfarhan0/build-break](https://github.com/toufiqfarhan0/build-break) · Convex prod: `kindhearted-gnu-990.convex.cloud` · Build log: [`hackathon.md`](hackathon.md).
 
 ## Table of contents
 
@@ -34,6 +34,9 @@ Kefi is a **real-time, bot-free meeting notes workspace** inspired by the calm, 
 
 Every meeting gives you:
 
+- **Proof by Quote (zero hallucinated tasks)** — every AI-proposed decision and action item must carry a verbatim ≥4-word quote from your transcript or notes; deterministic code (`convex/lib/quoteVerify.ts`) verifies it, links speaker + timestamp, drops unverified/injected claims, and displays a live verification receipt (`4 of 4 claims backed by verbatim quotes`)
+- **Live Watch link** — copy a single link (`/app/?meeting=<id>`) so another tab or teammate watches transcripts and verified summaries update live via Convex subscriptions with zero refresh
+- **Pre-read URL import (Firecrawl v2)** — attach a public doc, spec, or agenda URL with SSRF protection (blocks localhost, private/metadata IPs, and non-http(s) links) to ground summaries and Ask answers
 - **32-language session setup & floating live captions** — pick `Auto` (native code-switching across all 32 AssemblyAI Streaming v3 languages) or steer to a single language pill (`+22 more`), and pop out an always-on-top Document Picture-in-Picture captions window over your YouTube, Meet, or Zoom tab
 - **Speaker-labeled transcript** — live dual-channel tab + mic streaming (`assemblyai-stt-3-7-realtime` with `speaker_labels: true` and `language_detection: true`) or uploaded audio (`assemblyai-stt-3-7` with `disfluencies: false`), plus inline click-to-rename speakers synced in real time through Convex
 - **Personal notes** — distraction-free Markdown editor with debounced autosave, unmount flush, and clean cross-tab sync
@@ -49,17 +52,18 @@ Every meeting gives you:
 
 ## How this meets Build Break
 
-Build Break Week 1 asks for a **new app** built with **Convex** and **at least one partner**, with a public GitHub repo, live URL, and evidence-based build log (`hackathon.md`).
+Build Break Week 2 asks for a real, integrated, non-slop app built with **Convex** and partners, with a public GitHub repo, live URL, and evidence-based build log (`hackathon.md`).
 
-- **Brand-new app:** Started December 20, 2026 in `build-break` (Next.js App Router + Convex + AssemblyAI).
-- **Single partner, deep integration:** Uses **AssemblyAI** across three distinct product surfaces — **Streaming STT v3**, **Pre-recorded STT**, and **LLM Gateway** — with zero other third-party AI API keys.
-- **Evidence-based build log:** [`hackathon.md`](hackathon.md) tracks every Convex feature and AssemblyAI surface with exact file paths.
+- **Single-host Convex deployment:** Served directly from **`https://kindhearted-gnu-990.convex.site`** via `@convex-dev/static-hosting` with `@convex-dev/rate-limiter` protecting the open demo budget.
+- **Code-verified AI, not slop:** Deterministic Proof-by-Quote engine (`convex/lib/quoteVerify.ts`) verified by Vitest/`convex-test` (**28/28 tests**) and a 6-case adversarial probe (`probe:verifyGate`, **6/6 passed**).
+- **Multi-partner stack:** **Convex** (core + 2 components) + **AssemblyAI** (Streaming STT v3, Pre-recorded STT 3.7, LLM Gateway) + **Firecrawl v2** (SSRF-safe URL pre-read import) + **Sentry** (privacy-scrubbed v11 error reporting, degrades cleanly when `SENTRY_DSN` is unset).
+- **Evidence-based build log:** [`hackathon.md`](hackathon.md) tracks every Convex feature and partner surface with exact file paths.
 
 ## Important links
 
 | | |
 | --- | --- |
-| **Live app** | https://kefi-nu.vercel.app |
+| **Live app (Convex static hosting)** | https://kindhearted-gnu-990.convex.site |
 | **GitHub repository** | https://github.com/toufiqfarhan0/build-break |
 | **Convex deployment** | `https://kindhearted-gnu-990.convex.cloud` (prod) |
 | **Build Break log** | [`hackathon.md`](hackathon.md) |
@@ -71,12 +75,14 @@ Build Break Week 1 asks for a **new app** built with **Convex** and **at least o
 
 | Service / tool | Purpose in Kefi |
 | --- | --- |
-| **Convex** | Realtime database, schema, indexes, full-text search, File Storage, `"use node"` actions, scheduled polling, reactive `useQuery` hooks. |
+| **Convex** | Realtime database, schema, indexes, full-text search, File Storage, `"use node"` actions, scheduled polling, reactive `useQuery` hooks, **`@convex-dev/static-hosting`** (`*.convex.site`), and **`@convex-dev/rate-limiter`** (daily caps). |
 | **AssemblyAI Streaming STT v3** | Live tab + mic transcription over `wss://streaming.assemblyai.com/v3/ws` using `assemblyai-stt-3-7-realtime`, `speaker_labels: true`, `language_detection: true`, and single-code `language_codes` steering across 32 languages. |
 | **AssemblyAI Temporary Tokens** | Server-minted 60s tokens (`POST https://token.assemblyai.com/v1/token`, 30-min session cap) keeping `ASSEMBLYAI_API_KEY` strictly off the client. |
 | **AssemblyAI Pre-recorded STT** | Official `assemblyai` JS SDK (`submit()` + scheduled 5s polling) using `assemblyai-stt-3-7`, `speaker_labels: true`, `disfluencies: false`, and `language_code` / `language_detection: true`. |
-| **AssemblyAI LLM Gateway** | `POST https://llm-gateway.assemblyai.com/v1/chat/completions` (`qwen3.5-4b-32k-fast`) for structured summaries, action items, and source-cited Q&A. |
-| **Next.js 16 + React 19** | App Router UI with GSAP editorial landing page (`/`), live workspace (`/app`), dynamic `/meetings/[id]` routes, Document PiP captions, safe `normalizeId` resolution, and `error.tsx` boundary. |
+| **AssemblyAI LLM Gateway** | `POST https://llm-gateway.assemblyai.com/v1/chat/completions` (`qwen3.5-4b-32k-fast`) for quote-backed summaries, decisions, action items, and source-cited Q&A. |
+| **Firecrawl v2** | `POST https://api.firecrawl.dev/v2/scrape` (`onlyMainContent: true`) for importing public pre-read/agenda URLs with strict SSRF validation (`convex/lib/link.ts`). |
+| **Sentry** | `@sentry/react` v11 lazy-loaded only when `SENTRY_DSN` is set, with strict `dataCollection` minimization and URL/message scrubbing (`src/lib/scrub.ts`). |
+| **Next.js 16 + React 19** | Static export (`output: "export"`) with `AppRouter` SPA routing, GSAP editorial landing page (`/`), live workspace (`/app/`), live watch links (`/app/?meeting=<id>`), Document PiP captions, and `error.tsx` boundary. |
 | **Tailwind CSS v4 + Lucide** | Light/dark Warm Paper layered tokens (`#F9F9F8` / `#131315`) with Kefi Pine accent (`#0E5A4C` / `#6FD1BD`), pure `kefi` wordmark, and zero favicon. |
 
 ## Prerequisites
@@ -209,35 +215,43 @@ All streaming sessions use AssemblyAI Streaming v3 (`assemblyai-stt-3-7-realtime
 
 Verified locally against live Convex (`perceptive-jackal-110.convex.cloud`) and live AssemblyAI APIs:
 
-- **Unit tests (`npm test`):** 12/12 passed (`src/lib/format.test.ts` — timestamps, durations, date chips, speaker chips, deterministic speaker colors, Markdown export, friendly error formatting).
+- **Unit & flow tests (`npm test` — Vitest + `convex-test`):** **28/28 passed** across 5 test files (`tests/quoteVerify.test.ts` — 10 tests, `tests/link.test.ts` — 6 SSRF/Markdown tests, `tests/scrub.test.ts` — 5 Sentry scrubbing tests, `tests/format.test.ts` — 5 formatting/language tests, `tests/flows.test.ts` — 2 full `convex-test` database flow tests).
+- **Adversarial Proof-by-Quote probe (`npx convex run --prod probe:verifyGate`):** **6/6 passed** on Convex production (accepts exact + normalized curly-quote/speaker-prefixed verbatim quotes; drops hallucinated, paraphrased, missing-quote, and <4-word generic quotes).
+- **Live smoke test (`CONVEX_URL=https://kindhearted-gnu-990.convex.cloud node scripts/smoke.mjs`):** **Passed** (`rateLimiter` active across all 4 buckets, `Sentry reporting configured: true`, `quote-checked` summary verified, live AssemblyAI streaming token minted for `assemblyai-stt-3-7-realtime`).
+- **Live Sentry ingest check:** Scrubbed test envelope accepted HTTP **200** (`event id: c595ce160234d3f77187333b326c5016`).
+- **Live Firecrawl v2 probe (`scripts/firecrawl-probe.mjs`):** **Passed** (`Minutes - Wikipedia`, `11,322` chars cleaned).
 - **Typecheck (`npx tsc --noEmit`):** 0 errors.
-- **Production build (`npm run build`):** Turbopack clean build (`/`, `/_not-found`, `/app`, `/meetings/[id]`).
-- **Security scan:** 0 secret matches in non-ignored files, 0 `console.log`, 0 `dangerouslySetInnerHTML`, `.env.local` gitignored.
-- **Independent code review:** Audited all `convex/` and `src/` files via `code-reviewer` subagent (17 findings triaged and fixed — streaming `Termination` flush, `AudioContext.resume()`, monotonic `upsertTurn`, server-scheduled non-blocking transcription, `NotesPane` unmount flush, `titleDraft` edit guard, scoped full-text Ask search, invalid route `normalizeId` + `error.tsx`, `<meeting_data>`/`<sources>` prompt-injection delimiters).
-- **Browser E2E (Chromium + Playwright):** Verified landing page (`/` — minimal header with 0 nav links, 32-language pill band, technical quick-facts, 6 capabilities, 6-item FAQ, `hiddenRevealItems: 0`, `overflow: false`), `/app` workspace, sample seeding, Convex persistence, notes autosave, transcript filter, live Ask with clickable citations, summary regeneration, `⌘K` search, live 2-speaker tab + mic capture, Document PiP modal toggle, **32-language pill expansion** in both `SessionSetupModal` and `UploadModal` (13/13 Playwright checks passed across light/dark themes, zero clipping, Escape closes), invalid route `Meeting not found`, and 0 console/page/network errors.
+- **Production static build (`npm run build`):** Clean Next.js 16 static export (`/`, `/_not-found`, `/app`) uploaded atomically to **`https://kindhearted-gnu-990.convex.site`** (41 files, previous deployment blobs auto-cleaned).
+- **Security scan:** 0 secret matches in non-ignored files, 0 `console.log` in app/backend code, 0 `dangerouslySetInnerHTML`, `.env.local` gitignored.
+- **Browser E2E (Playwright Chromium on `https://kindhearted-gnu-990.convex.site`):** Verified landing page (Proof-by-Quote pitch, Convex & AssemblyAI logos, `overflow: false`), `/app/` workspace, `Launch planning` refreshed receipt (`Checked by code · 4 of 4 claims backed by verbatim quotes`), single-row meeting header (`Watch link`, `Link`, `Audio`, `Ask`), Import URL modal + Escape close, deep-link reload (`/app/?meeting=...`), and **0 console errors, 0 page errors, 0 failed network requests (4xx/5xx)**.
 - **Real audio upload pipelines E2E:**
   - 444 KB spoken WAV (`kefi-e2e-test.wav`, 7s total) → `assemblyai-stt-3-7` (`transcriptId: 7f22766b-cd2b-4019-b336-27a12f6154ee`, `11s`) → `Speaker A` diarized segment → LLM Gateway summary (`qwen3.5-4b-32k-fast`) + 3 extracted action items (`Cara`, `Ray`).
   - 2.52 MB real multi-speaker MP3 (`Q4 Product Planning Meeting`, 14s total) → `assemblyai-stt-3-7` (`transcriptId: a74474cc-4ceb-41cf-9b4f-bdfdc32bce3e`, `2m 45s`) → audio playback, summary, 2 action items, and Ask citation jump (`0:00`).
 
-## Deploying to production
+## Deploying to production (Convex static hosting)
 
-1. **Deploy Convex backend:**
+Kefi deploys **both** backend and frontend directly to Convex — no separate web host required.
+
+1. **Deploy Convex backend + components (`staticHosting`, `rateLimiter`):**
    ```bash
-   npx convex deploy
+   npx convex deploy --yes
    ```
 2. **Set production secrets on Convex (never in client env vars):**
    ```bash
    npx convex env set --prod ASSEMBLYAI_API_KEY <your-assemblyai-key>
    npx convex env set --prod ASSEMBLYAI_LLM_MODEL qwen3.5-4b-32k-fast
+   # Optional integrations (degrade cleanly if unset):
+   npx convex env set --prod FIRECRAWL_API_KEY <your-firecrawl-key>
+   npx convex env set --prod SENTRY_DSN <your-sentry-dsn>
    ```
-3. **Deploy Next.js to Vercel:**
-   - Connect `https://github.com/toufiqfarhan0/build-break`.
-   - Set `NEXT_PUBLIC_CONVEX_URL` (and `NEXT_PUBLIC_CONVEX_SITE_URL`) to your production Convex deployment URL.
-   - Do **not** set `ASSEMBLYAI_API_KEY` in Vercel client variables — it belongs in Convex only.
+3. **Build & upload static Next.js frontend to `*.convex.site`:**
+   ```bash
+   npx @convex-dev/static-hosting upload -d out --build --build-command "npm run build" --prod
+   ```
+   Your app is live at `https://kindhearted-gnu-990.convex.site` (same host for `/`, `/app/`, and `/app/?meeting=<id>`).
 4. **Build Break checklist:**
    - Confirm the GitHub repository is **Public**.
-   - Update `Live app:` in [`hackathon.md`](hackathon.md) with your live URL.
-   - Submit at [buildbreak.sh/submit](https://buildbreak.sh/submit) before the weekly deadline.
+   - Submit the **`https://kindhearted-gnu-990.convex.site`** URL and [`hackathon.md`](hackathon.md) at [buildbreak.sh/submit](https://buildbreak.sh/submit).
 
 ## Troubleshooting
 
@@ -250,7 +264,9 @@ Verified locally against live Convex (`perceptive-jackal-110.convex.cloud`) and 
 
 ## Honesty: limitations and security
 
-- **Open workspace (no login wall):** Chosen intentionally so Week 1 judges can explore the live app instantly. Streaming tokens are capped to `expires_in_seconds: 60` and `max_session_duration_seconds: 1800` (30 min) with non-STT products disabled. Add Convex Auth / WorkOS + per-user workspace scoping + rate limiting before opening a deployment to untrusted public traffic.
+- **Open workspace (no login wall):** Chosen intentionally so Week 2 judges can explore the live app instantly. Streaming tokens are capped to `expires_in_seconds: 60` and `max_session_duration_seconds: 1800` (30 min) with non-STT products disabled, and `@convex-dev/rate-limiter` applies atomic daily global caps (`120` summaries, `240` asks, `30` Firecrawl URLs, `100` streaming tokens, `60` uploads, `60` transcriptions). Add Convex Auth / WorkOS + per-user workspace scoping before opening to untrusted high-traffic public use.
+- **Proof-by-Quote checks verbatim presence, not logical entailment:** Plain code verifies that every kept decision and action item contains a literal ≥4-word quote from the transcript or notes (so the AI cannot invent absent tasks). It cannot guarantee the LLM never drops a preceding negation word, so the quote is always shown with a clickable jump link straight to the full spoken turn.
+- **Firecrawl redirect/DNS SSRF:** `convex/lib/link.ts` blocks non-HTTP(S) schemes, credentials, trailing-dot localhost, private/loopback/link-local/metadata IPv4 and IPv6 literals. Because scraping executes through Firecrawl's external API, redirect-target and DNS-rebinding protections rely on Firecrawl's egress controls.
 - **LLM Gateway model access:** Accounts without higher-tier LLM Gateway models enabled use `qwen3.5-4b-32k-fast` (verified live). Override via `ASSEMBLYAI_LLM_MODEL` if your account enables `gemini-2.5-flash` or `claude-sonnet-4-6`.
 - **Browser extension hydration:** `suppressHydrationWarning` is set on both `<html>` and `<body>` so extensions like ColorZilla (`cz-shortcut-listen`) don’t trigger Next.js hydration overlays.
 
@@ -260,9 +276,11 @@ See [`.env.example`](.env.example):
 
 - `CONVEX_DEPLOYMENT` — set automatically by `npx convex dev`
 - `NEXT_PUBLIC_CONVEX_URL` — public Convex cloud URL
-- `NEXT_PUBLIC_CONVEX_SITE_URL` — public Convex HTTP actions URL (set automatically by `npx convex dev`)
+- `NEXT_PUBLIC_CONVEX_SITE_URL` — public Convex static-hosting URL (`https://<deployment>.convex.site`)
 - `ASSEMBLYAI_API_KEY` — **Convex backend secret only** (`npx convex env set ASSEMBLYAI_API_KEY ...`)
 - `ASSEMBLYAI_LLM_MODEL` *(optional)* — defaults to `qwen3.5-4b-32k-fast`
+- `FIRECRAWL_API_KEY` *(optional)* — Convex backend secret for Firecrawl v2 pre-read URL imports
+- `SENTRY_DSN` *(optional)* — public Sentry DSN stored in Convex for lazy, privacy-scrubbed browser error reports
 
 ## Repository layout
 
@@ -283,13 +301,15 @@ build-break/
 │   │   ├── globals.css    # Kefi Pine + Warm Paper tokens & pill styles
 │   │   ├── error.tsx      # App error boundary
 │   │   ├── page.tsx       # GSAP editorial landing page
-│   │   ├── app/page.tsx   # Main Kefi workspace
-│   │   └── meetings/[id]/page.tsx  # Safe normalized meeting route
-│   ├── components/        # LandingPage, WorkspaceShell, SessionSetupModal,
-│   │                      # FloatingPipWindow, LiveRecorderPill, Sidebar,
+│   │   ├── app/page.tsx   # Main Kefi workspace (SPA route via AppRouter)
+│   │   └── page.tsx       # Root SPA entry (LandingPage / WorkspaceShell)
+│   ├── components/        # AppRouter, LandingPage, WorkspaceShell, ImportUrlModal,
+│   │                      # SessionSetupModal, FloatingPipWindow, LiveRecorderPill, Sidebar,
 │   │                      # MeetingsHome, MeetingView, TranscriptPane, NotesPane,
 │   │                      # SummaryPane, UploadModal, AskPanel, SearchModal, MarkdownBlock
-│   └── lib/               # audioStream.ts, languages.ts, format.ts, format.test.ts, types.ts
+│   └── lib/               # audioStream.ts, languages.ts, format.ts, scrub.ts, sentry.ts, types.ts
+├── tests/                 # Vitest + convex-test suite (quoteVerify, link, scrub, format, flows)
+├── scripts/               # build-static.mjs, smoke.mjs, firecrawl-probe.mjs
 ├── hackathon.md           # Build Break evidence-based build log
 ├── .env.example
 └── README.md
