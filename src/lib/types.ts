@@ -27,6 +27,8 @@ export type MeetingStatus =
 
 export type MeetingSource = "live" | "upload" | "note";
 
+export type QuoteSource = "transcript" | "notes";
+
 export interface Speaker {
   id: string;
   label: string;
@@ -37,6 +39,29 @@ export interface ActionItem {
   text: string;
   owner?: string;
   done: boolean;
+  quote?: string;
+  quoteVerified?: boolean;
+  startMs?: number;
+  speakerLabel?: string;
+  source?: QuoteSource;
+}
+
+export interface Decision {
+  id: string;
+  text: string;
+  quote: string;
+  quoteVerified: boolean;
+  startMs?: number;
+  speakerLabel?: string;
+  source: QuoteSource;
+}
+
+export interface VerificationReport {
+  mode: "quote-checked" | "checklist-fallback";
+  totalProposed: number;
+  verifiedCount: number;
+  droppedCount: number;
+  checkedAt: number;
 }
 
 export interface Citation {
