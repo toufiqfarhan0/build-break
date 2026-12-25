@@ -59,24 +59,24 @@ const WORKFLOW_STEPS = [
 
 const ARCHITECTURE_LANES = [
   {
-    label: "Audio input",
-    detail: "Tab + mic mix (16 kHz PCM) or uploaded file up to 250 MB",
-    tech: "Web Audio / File Storage",
+    label: "Audio & context",
+    detail: "Tab + mic mix (16 kHz PCM), 250 MB uploads, or Firecrawl URL pre-reads",
+    tech: "Web Audio / Firecrawl v2",
   },
   {
     label: "Speech engine",
-    detail: "Temporary 60s token or server-scheduled submit (32 languages)",
+    detail: "Scoped 60s token or server-scheduled submit across 32 languages",
     tech: "AssemblyAI STT 3.7",
   },
   {
-    label: "Realtime state",
-    detail: "Schema, indexes, full-text search, live speaker sync",
-    tech: "Convex Cloud",
+    label: "Realtime host",
+    detail: "DB, full-text search, live watch links, rate limiter & static hosting",
+    tech: "Convex Cloud (.convex.site)",
   },
   {
-    label: "Understanding",
-    detail: "Summaries, action items, and source-cited Ask",
-    tech: "AssemblyAI LLM Gateway",
+    label: "Verified AI",
+    detail: "Code-checked verbatim quotes + scrubbed browser error reporting",
+    tech: "LLM Gateway / Sentry",
   },
 ];
 
@@ -267,6 +267,13 @@ export function LandingPage() {
     setHighlightedTime("0:41");
   };
 
+  const openWorkspace = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    window.history.pushState(null, "", "/app/");
+    window.dispatchEvent(new Event("kefi:navigate"));
+  };
+
   return (
     <div
       ref={rootRef}
@@ -297,12 +304,13 @@ export function LandingPage() {
                 <Moon className="h-4 w-4" />
               )}
             </button>
-            <Link
-              href="/app"
+            <a
+              href="/app/"
+              onClick={openWorkspace}
               className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-[13.5px] font-medium text-primary-ink transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
             >
               Open workspace
-            </Link>
+            </a>
           </div>
         </div>
       </header>
@@ -318,26 +326,27 @@ export function LandingPage() {
               Meeting notes that stay out of your call.
             </h1>
 
-            <p
-              data-hero-item
-              className="mt-6 max-w-xl text-[17px] leading-[1.6] text-written md:text-[18.5px]"
-            >
-              Record browser tab + mic audio in 32 languages with floating live
-              captions, or upload any recording. kefi transcribes with speaker
-              labels, writes clean summaries, and answers questions with direct
-              links to the line that was spoken.
-            </p>
+      <p
+        data-hero-item
+        className="mt-6 max-w-xl text-[17px] leading-[1.6] text-written md:text-[18.5px]"
+      >
+        Every AI meeting app hallucinates tasks nobody agreed to. kefi records
+        tab + mic audio in 32 languages, imports pre-read links, and won&apos;t
+        list a single decision or action item unless plain code finds the exact
+        quote in your transcript.
+      </p>
 
             <div
               data-hero-item
               className="mt-9 flex flex-wrap items-center gap-3"
             >
-              <Link
-                href="/app"
+              <a
+                href="/app/"
+                onClick={openWorkspace}
                 className="inline-flex h-11 items-center rounded-lg bg-primary px-6 text-[14.5px] font-medium text-primary-ink transition-all duration-150 hover:-translate-y-[1px] hover:bg-accent-hover active:translate-y-0"
               >
                 Open workspace
-              </Link>
+              </a>
               <a
                 href="#workflow"
                 className="inline-flex h-11 items-center rounded-lg border border-line-strong bg-float px-6 text-[14.5px] font-medium text-ink shadow-[var(--shadow-soft)] transition-all duration-150 hover:-translate-y-[1px] hover:bg-card active:translate-y-0"
@@ -679,14 +688,14 @@ export function LandingPage() {
                 data-reveal-item
                 className="font-display max-w-xl text-[clamp(1.9rem,3.4vw,2.75rem)] leading-[1.1] font-semibold tracking-[-0.03em]"
               >
-                Built on Convex and AssemblyAI, nothing else.
+                Hosted on Convex. Verified by code.
               </h2>
               <p
                 data-reveal-item
                 className="max-w-sm text-[15px] leading-[1.6] text-band-muted"
               >
-                Your API key stays inside Convex server actions. Browsers only
-                ever receive a scoped 60-second streaming token.
+                All keys stay inside Convex server actions. Every decision and
+                action item must match a verbatim 4+ word quote or it is dropped.
               </p>
             </div>
 
@@ -874,12 +883,13 @@ export function LandingPage() {
             </h2>
 
             <div data-reveal-item className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/app"
+              <a
+                href="/app/"
+                onClick={openWorkspace}
                 className="inline-flex h-11 items-center rounded-lg bg-primary px-6 text-[14.5px] font-medium text-primary-ink transition-all duration-150 hover:-translate-y-[1px] hover:bg-accent-hover active:translate-y-0"
               >
                 Open workspace
-              </Link>
+              </a>
               <a
                 href="https://github.com/toufiqfarhan0/build-break"
                 target="_blank"
@@ -900,9 +910,13 @@ export function LandingPage() {
             kefi
           </span>
           <div className="flex flex-wrap items-center gap-6">
-            <Link href="/app" className="transition-colors hover:text-ink">
+            <a
+              href="/app/"
+              onClick={openWorkspace}
+              className="transition-colors hover:text-ink"
+            >
               Workspace
-            </Link>
+            </a>
             <a
               href="https://github.com/toufiqfarhan0/build-break"
               target="_blank"
