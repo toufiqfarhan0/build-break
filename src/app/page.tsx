@@ -1,5 +1,5 @@
-import { LandingPage } from "@/components/LandingPage";
+import { AppRouter } from "@/components/AppRouter";
 
 export default function HomePage() {
-  return <LandingPage />;
+  return <AppRouter initialRoute="landing" />;
 }

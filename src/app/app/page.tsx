@@ -1,5 +1,5 @@
-import { WorkspaceShell } from "@/components/WorkspaceShell";
+import { AppRouter } from "@/components/AppRouter";
 
 export default function AppPage() {
-  return <WorkspaceShell />;
+  return <AppRouter initialRoute="app" />;
 }
