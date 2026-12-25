@@ -18,6 +18,7 @@ export function ensureSentry(
   cachedDsn = dsn;
   initPromise = import("@sentry/react")
     .then((Sentry) => {
+      if (Sentry.getClient()) return Sentry;
       Sentry.init({
         dsn,
         environment:
