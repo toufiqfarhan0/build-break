@@ -1,7 +1,8 @@
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { speakerValidator } from "./schema";
+import { allowance, comeBack } from "./usage";
 
 const MAX_AUDIO_BYTES = 250 * 1024 * 1024; // 250 MB safety cap
 
@@ -304,6 +305,42 @@ export const markFailed = mutation({
   },
 });
 
+export const setContextInternal = internalMutation({
+  args: {
+    id: v.id("meetings"),
+    contextUrl: v.optional(v.string()),
+    contextTitle: v.optional(v.string()),
+    contextText: v.optional(v.string()),
+    contextTruncated: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db.get(args.id);
+    if (!existing) return;
+    await ctx.db.patch(args.id, {
+      contextUrl: args.contextUrl,
+      contextTitle: args.contextTitle,
+      contextText: args.contextText,
+      contextTruncated: args.contextTruncated,
+      updatedAt: Date.now(),
+    });
+  },
+});
+
+export const clearContext = mutation({
+  args: { id: v.id("meetings") },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db.get(args.id);
+    if (!existing) return;
+    await ctx.db.patch(args.id, {
+      contextUrl: undefined,
+      contextTitle: undefined,
+      contextText: undefined,
+      contextTruncated: undefined,
+      updatedAt: Date.now(),
+    });
+  },
+});
+
 export const setStatusInternal = internalMutation({
   args: {
     id: v.id("meetings"),
@@ -397,6 +434,12 @@ export const removePermanently = mutation({
 export const generateUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
+    const limit = await allowance.limit(ctx, "upload");
+    if (!limit.ok) {
+      throw new ConvexError(
+        `Today's free demo limit for uploads has been reached. Try again ${comeBack(limit.retryAfter ?? 60_000)}.`,
+      );
+    }
     return ctx.storage.generateUploadUrl();
   },
 });
@@ -425,13 +468,15 @@ export const attachAudio = mutation({
     }
     const contentType = meta.contentType || args.mimeType;
     if (
-      contentType &&
-      !contentType.startsWith("audio/") &&
-      !contentType.startsWith("video/mp4") &&
-      !contentType.startsWith("video/webm")
+      !contentType ||
+      (!contentType.startsWith("audio/") &&
+        !contentType.startsWith("video/mp4") &&
+        !contentType.startsWith("video/webm"))
     ) {
       await ctx.storage.delete(args.storageId);
-      throw new Error("Unsupported file type. Upload MP3, M4A, WAV, OGG, or WebM.");
+      throw new ConvexError(
+        "Unsupported file type. Upload MP3, M4A, WAV, OGG, or WebM.",
+      );
     }
 
     // Delete replaced audio blob to prevent storage leaks.
