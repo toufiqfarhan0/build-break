@@ -2,25 +2,30 @@
 
 - **Project:** Kefi
 - **Event:** Build Break
-- **What it does:** Bot-free AI meeting notes with live streaming transcription, speaker diarization, structured summaries, and source-cited Q&A.
-- **Live app:** https://kefi-nu.vercel.app
+- **What it does:** Bot-free AI meeting notes with live tab + mic streaming in 32 languages, floating PiP captions, Firecrawl pre-read URL import, and deterministic code-verified quote proof for every decision and action item.
+- **Live app:** https://kindhearted-gnu-990.convex.site
 - **Repo:** https://github.com/toufiqfarhan0/build-break
-- **Frontend:** Vercel (`https://kefi-nu.vercel.app`)
+- **Frontend:** Convex static hosting (`@convex-dev/static-hosting`)
 - **Convex deployment:** https://kindhearted-gnu-990.convex.cloud (prod) · https://perceptive-jackal-110.convex.cloud (dev)
-- **Components:** none
-- **Partner stack:** convex, assemblyai
-- **Convex features:** schema, tables, indexes, full-text search, queries, mutations, internal queries, internal mutations, actions, internal actions, scheduled functions, file storage, realtime queries
+- **Components:** @convex-dev/static-hosting, @convex-dev/rate-limiter
+- **Partner stack:** convex, firecrawl, assemblyai, sentry
+- **Convex features:** schema, tables, indexes, full-text search, queries, mutations, internal queries, internal mutations, actions, internal actions, scheduled functions, file storage, realtime queries, registered components
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7, assemblyai-stt-3-7-realtime, qwen3.5-4b-32k-fast
 - **Started:** 2026-12-20T12:04:00Z
-- **Last updated:** 2026-12-20T15:27:00Z
+- **Last updated:** 2026-12-25T02:34:00Z
 
 ## Partner evidence
 
-- **Convex:** schema, indexes, full-text search, file storage, realtime queries, mutations, actions, and scheduled summarization (`convex/schema.ts`, `convex/folders.ts`, `convex/meetings.ts`, `convex/transcript.ts`, `convex/notes.ts`, `convex/ask.ts`, `convex/seed.ts`, `src/components/ConvexClientProvider.tsx`)
-- **AssemblyAI:** server-minted streaming tokens (`POST https://token.assemblyai.com/v1/token`), live multilingual streaming STT v3 (`assemblyai-stt-3-7-realtime` with `speaker_labels: true`, `language_detection: true`, and optional single-code `language_codes` steering across 32 languages), pre-recorded diarized transcription via `assemblyai` SDK (`assemblyai-stt-3-7` with `language_code` or `language_detection: true`), and LLM Gateway (`qwen3.5-4b-32k-fast`) for summaries and source-cited Q&A (`convex/assemblyai.ts`, `src/lib/audioStream.ts`, `src/lib/languages.ts`, `package.json`)
+- **Convex:** schema, indexes, full-text search, file storage, realtime queries, live watch links, mutations, actions, scheduled summarization, and two mounted components — **`@convex-dev/static-hosting`** (serves Next.js static export directly at `https://kindhearted-gnu-990.convex.site`) and **`@convex-dev/rate-limiter`** (atomic fixed-window daily caps protecting the open demo budget) (`convex/convex.config.ts`, `convex/staticHosting.ts`, `convex/usage.ts`, `convex/lib/limits.ts`, `convex/schema.ts`, `convex/meetings.ts`, `convex/transcript.ts`, `convex/notes.ts`, `convex/ask.ts`, `src/components/AppRouter.tsx`)
+- **Firecrawl:** reads public pre-read/agenda/spec URLs via **Firecrawl v2** (`POST https://api.firecrawl.dev/v2/scrape`, `onlyMainContent: true`) with strict SSRF protection blocking private/loopback/metadata IPs and non-http(s) schemes, rate-limited at 30 pages/day (`convex/lib/link.ts`, `convex/context.ts`, `src/components/ImportUrlModal.tsx`, `convex/probe.ts`). Verified live against Wikipedia (`Minutes - Wikipedia`, `11,322` chars).
+- **AssemblyAI:** server-minted 60s streaming tokens (`POST https://token.assemblyai.com/v1/token`), live multilingual streaming STT v3 (`assemblyai-stt-3-7-realtime` with `speaker_labels: true`, `language_detection: true`, and optional single-code `language_codes` steering across 32 languages), pre-recorded diarized transcription via `assemblyai` SDK (`assemblyai-stt-3-7` with `language_code` or `language_detection: true`), and LLM Gateway (`qwen3.5-4b-32k-fast`) proposing quote-backed summaries, decisions, action items, and source-cited Q&A (`convex/assemblyai.ts`, `src/lib/audioStream.ts`, `src/lib/languages.ts`, `package.json`)
+- **Sentry:** privacy-scrubbed client error reporting (`@sentry/react` v11, lazy-loaded only when `SENTRY_DSN` is set in Convex). Uses `dataCollection` minimization, drops all breadcrumbs/cookies/user fields, strips query tokens and meeting IDs from URLs, and redacts raw Convex error bodies (`convex/reporting.ts`, `src/lib/sentry.ts`, `src/lib/scrub.ts`, `src/app/error.tsx`, `tests/scrub.test.ts`). Verified live on prod (`reporting:config` enabled, scrubbed test envelope accepted HTTP `200`, event id `c595ce160234d3f77187333b326c5016`).
 
 ## Log
+
+### 2026-12-25 - Week 2 upgrade live on Convex static hosting
+Upgraded Kefi for Build Break Week 2 and moved primary hosting directly onto **Convex (`https://kindhearted-gnu-990.convex.site`)** using `@convex-dev/static-hosting` with `AppRouter.tsx` SPA routing (serving `/`, `/app`, `/app/`, `/app/?meeting=<id>`, and legacy `/meetings/<id>` with zero 404s) and `@convex-dev/rate-limiter` (`120` summaries, `240` asks, `30` Firecrawl links, `100` streaming tokens per day). Added deterministic **Proof by Quote** verification (`convex/lib/quoteVerify.ts`, `convex/probe.ts`, `src/components/SummaryPane.tsx`): every AI-proposed decision and action item must carry a verbatim ≥4-word quote verified word-for-word against the transcript or personal notes (with speaker + timestamp attribution and clickable jump-to-quote links); fabricated, paraphrased, short, or prompt-injected claims are dropped and counted transparently. Added Firecrawl v2 pre-read URL import (`convex/lib/link.ts`, `convex/context.ts`, `src/components/ImportUrlModal.tsx`), one-click **Watch link** sharing (`MeetingView.tsx`), lazy privacy-scrubbed Sentry v11 error reporting (`convex/reporting.ts`, `src/lib/sentry.ts`, `src/lib/scrub.ts`), Vitest + `convex-test` suite (**28/28 passed** across 5 files), `scripts/smoke.mjs`, and `scripts/firecrawl-probe.mjs`. Verified live against production: `probe:verifyGate` **6/6 passed**, `scripts/smoke.mjs` **passed** (`Sentry reporting configured: true`, `quote-checked`, `1/1` verified, live AssemblyAI streaming token minted), Firecrawl v2 probe **passed** (`11,322` chars from Wikipedia), Sentry ingest **passed** (HTTP `200`, event id `c595ce160234d3f77187333b326c5016`), `Launch planning` refreshed on prod (`4/4` action items quote-verified), and Playwright Chromium verified `https://kindhearted-gnu-990.convex.site` end-to-end with Sentry active and **0 console/page/network errors**.
 
 ### 2026-12-20 - deployed to production
 Deployed Convex production (`https://kindhearted-gnu-990.convex.cloud`) with `ASSEMBLYAI_API_KEY` and `ASSEMBLYAI_LLM_MODEL=qwen3.5-4b-32k-fast`, seeded the 3 sample meetings (`Launch planning`, `Customer discovery — Northstar Studio`, `Senior frontend debrief`), and deployed Next.js to Vercel at `https://kefi-nu.vercel.app` with `NEXT_PUBLIC_CONVEX_URL` and `NEXT_PUBLIC_CONVEX_SITE_URL`. Added official Convex and AssemblyAI logos to the landing page (`src/components/PartnerLogos.tsx`, `src/components/LandingPage.tsx`), removed generic top-nav links, added 32-language band / technical quick-facts / 6-item FAQ, and fixed Document PiP outer scrollbars (`src/components/FloatingPipWindow.tsx`, `src/components/WorkspaceShell.tsx`). Verified live production `/` and `/app` in Playwright Chromium (0 console/page/network errors, both partner logos visible, all 3 prod Convex meetings loaded) and verified prod `assemblyai:createStreamingToken`.
