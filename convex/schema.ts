@@ -18,6 +18,8 @@ export const actionItemValidator = v.object({
   done: v.boolean(),
   quote: v.optional(v.string()),
   quoteVerified: v.optional(v.boolean()),
+  contextSnippet: v.optional(v.string()),
+  negationRisk: v.optional(v.boolean()),
   startMs: v.optional(v.number()),
   speakerLabel: v.optional(v.string()),
   source: v.optional(quoteSourceValidator),
@@ -28,9 +30,22 @@ export const decisionValidator = v.object({
   text: v.string(),
   quote: v.string(),
   quoteVerified: v.boolean(),
+  contextSnippet: v.optional(v.string()),
+  negationRisk: v.optional(v.boolean()),
   startMs: v.optional(v.number()),
   speakerLabel: v.optional(v.string()),
   source: quoteSourceValidator,
+});
+
+export const droppedClaimValidator = v.object({
+  kind: v.union(v.literal("action"), v.literal("decision")),
+  text: v.string(),
+  reason: v.union(
+    v.literal("missing_quote"),
+    v.literal("too_short"),
+    v.literal("not_verbatim"),
+  ),
+  attemptedQuote: v.optional(v.string()),
 });
 
 export const verificationValidator = v.object({
@@ -38,6 +53,7 @@ export const verificationValidator = v.object({
   totalProposed: v.number(),
   verifiedCount: v.number(),
   droppedCount: v.number(),
+  negationWarningCount: v.optional(v.number()),
   checkedAt: v.number(),
 });
 
@@ -127,6 +143,7 @@ export default defineSchema({
     summary: v.string(),
     actionItems: v.array(actionItemValidator),
     decisions: v.optional(v.array(decisionValidator)),
+    droppedClaims: v.optional(v.array(droppedClaimValidator)),
     verification: v.optional(verificationValidator),
     summaryStatus: v.union(
       v.literal("idle"),

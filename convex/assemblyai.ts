@@ -544,6 +544,8 @@ async function runSummaryGeneration(
       done: boolean;
       quote?: string;
       quoteVerified?: boolean;
+      contextSnippet?: string;
+      negationRisk?: boolean;
       startMs?: number;
       speakerLabel?: string;
       source?: "transcript" | "notes";
@@ -553,20 +555,30 @@ async function runSummaryGeneration(
       text: string;
       quote: string;
       quoteVerified: boolean;
+      contextSnippet?: string;
+      negationRisk?: boolean;
       startMs?: number;
       speakerLabel?: string;
       source: "transcript" | "notes";
+    };
+    type SavedDroppedClaim = {
+      kind: "action" | "decision";
+      text: string;
+      reason: "missing_quote" | "too_short" | "not_verbatim";
+      attemptedQuote?: string;
     };
     type SavedVerification = {
       mode: "quote-checked" | "checklist-fallback";
       totalProposed: number;
       verifiedCount: number;
       droppedCount: number;
+      negationWarningCount?: number;
       checkedAt: number;
     };
 
     let actionItems: SavedActionItem[] = [];
     let decisions: SavedDecision[] = [];
+    let droppedClaims: SavedDroppedClaim[] = [];
     let verification: SavedVerification;
 
     if (
@@ -595,6 +607,7 @@ async function runSummaryGeneration(
       });
       actionItems = checked.actionItems;
       decisions = checked.decisions;
+      droppedClaims = checked.droppedClaims;
       verification = checked.verification;
     } else {
       // Honest fallback when the model returned plain Markdown without JSON quotes.
@@ -639,6 +652,7 @@ async function runSummaryGeneration(
       summary: summaryText,
       actionItems,
       decisions,
+      droppedClaims,
       verification,
       summaryStatus: "ready",
       summaryError: undefined,

@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import {
   actionItemValidator,
   decisionValidator,
+  droppedClaimValidator,
   verificationValidator,
 } from "./schema";
 import { STALE_GENERATING_MS } from "./lib/limits";
@@ -166,6 +167,7 @@ export const saveSummaryInternal = internalMutation({
     summary: v.string(),
     actionItems: v.array(actionItemValidator),
     decisions: v.optional(v.array(decisionValidator)),
+    droppedClaims: v.optional(v.array(droppedClaimValidator)),
     verification: v.optional(verificationValidator),
     summaryStatus: v.union(
       v.literal("idle"),
@@ -190,6 +192,7 @@ export const saveSummaryInternal = internalMutation({
         summary: args.summary,
         actionItems: args.actionItems,
         decisions: args.decisions,
+        droppedClaims: args.droppedClaims,
         verification: args.verification,
         summaryStatus: args.summaryStatus,
         summaryError: args.summaryError,
@@ -202,6 +205,7 @@ export const saveSummaryInternal = internalMutation({
         summary: args.summary,
         actionItems: args.actionItems,
         decisions: args.decisions,
+        droppedClaims: args.droppedClaims,
         verification: args.verification,
         summaryStatus: args.summaryStatus,
         summaryError: args.summaryError,
