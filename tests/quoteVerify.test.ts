@@ -330,4 +330,89 @@ describe("verifyMeetingClaims", () => {
     expect(res.verification.droppedCount).toBe(1);
     expect(res.droppedClaims[0].reason).toBe("not_verbatim");
   });
+
+  it("supports Unicode scripts (Hindi Devanagari, Spanish diacritics, Japanese CJK)", () => {
+    const multiSegments = [
+      { speakerId: "A", startMs: 1000, text: "हम मंगलवार सुबह नया प्राइसिंग पेज लॉन्च करेंगे।" },
+      { speakerId: "B", startMs: 8000, text: "Vamos a revisar el diseño mañana por la mañana con el equipo." },
+      { speakerId: "C", startMs: 15000, text: "火曜日の午前に新しい価格ページを公開します。" },
+    ];
+    const multiSpeakers = [
+      { id: "A", label: "Priya" },
+      { id: "B", label: "Carlos" },
+      { id: "C", label: "Yuki" },
+    ];
+
+    expect(
+      findVerifiedQuote("मंगलवार सुबह नया प्राइसिंग पेज", multiSegments, multiSpeakers),
+    )?.toMatchObject({ speakerLabel: "Priya", source: "transcript" });
+
+    expect(
+      findVerifiedQuote("revisar el diseño mañana por la mañana", multiSegments, multiSpeakers),
+    )?.toMatchObject({ speakerLabel: "Carlos", source: "transcript" });
+
+    expect(
+      findVerifiedQuote("新しい価格ページを公開します", multiSegments, multiSpeakers),
+    )?.toMatchObject({ speakerLabel: "Yuki", source: "transcript" });
+  });
+
+  it("preserves content colons, avoids cross-sentence false negation, and catches long/trailing negations", () => {
+    expect(cleanCandidateQuote("Not happening: ship beta today", ["Kara"])).toBe(
+      "Not happening: ship beta today",
+    );
+    expect(cleanCandidateQuote("Kara: ship beta today", ["Kara"])).toBe(
+      "ship beta today",
+    );
+
+    // Cross-sentence should NOT falsely flag negation
+    expect(
+      detectNegationRisk(
+        "No worries, we aren't behind. We will ship the pricing page on Tuesday.",
+        "ship the pricing page on Tuesday",
+        "Ship pricing page on Tuesday",
+      ),
+    ).toBe(false);
+
+    // Trailing negation SHOULD flag
+    expect(
+      detectNegationRisk(
+        "Issuing refunds for the beta tier is not happening right now.",
+        "Issuing refunds for the beta tier",
+        "Issue refunds for beta tier",
+      ),
+    ).toBe(true);
+
+    // Long turn >280 chars SHOULD still inspect untruncated source text
+    const longPrefix = "We discussed several options across design and engineering for Q1 planning. ".repeat(5);
+    const longSeg = [
+      {
+        speakerId: "A",
+        startMs: 1000,
+        text: `${longPrefix}We definitely doesn't approve issuing refunds for beta users.`,
+      },
+    ];
+    const match = findVerifiedQuote(
+      "approve issuing refunds for beta users",
+      longSeg,
+      [{ id: "A", label: "Nadia" }],
+      "",
+      "Issue refunds for beta users",
+    );
+    expect(match?.negationRisk).toBe(true);
+    expect(match?.contextSnippet).toContain("doesn't");
+  });
+
+  it("does not let a bad-quote duplicate block a subsequent valid-quote claim", () => {
+    const res = verifyMeetingClaims({
+      proposedActionItems: [
+        { text: "Double-check mobile layout", quote: "fabricated quote not present" },
+        { text: "Double-check mobile layout", quote: "I will double-check the mobile layout before Friday" },
+      ],
+      proposedDecisions: [],
+      segments,
+      speakers,
+    });
+    expect(res.actionItems).toHaveLength(1);
+    expect(res.droppedClaims).toHaveLength(1);
+  });
 });

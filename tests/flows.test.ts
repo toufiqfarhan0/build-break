@@ -180,4 +180,63 @@ describe("Convex meeting flows", () => {
       await t.query(api.ask.listMessages, { scopeType: "all", scopeId: "all" }),
     ).toHaveLength(0);
   });
+
+  it("rejects upsertTurn on non-recording meetings and keeps summaryStartedAt independent of note edits", async () => {
+    const t = convexTest(schema, modules);
+    const meetingId = await t.mutation(api.meetings.create, {
+      title: "Completed call",
+      source: "note",
+      status: "ready",
+    });
+
+    // Cannot inject fake transcript turns into completed meetings
+    const rejected = await t.mutation(api.transcript.upsertTurn, {
+      meetingId,
+      turnOrder: 0,
+      speakerId: "A",
+      text: "fake injected quote",
+      startMs: 0,
+      endMs: 1000,
+      isFinal: true,
+    });
+    expect(rejected).toBeNull();
+    expect(await t.query(api.transcript.listByMeeting, { meetingId })).toHaveLength(0);
+
+    // summaryStartedAt stays intact when user edits personal notes while generating
+    await t.mutation(internal.notes.saveSummaryInternal, {
+      meetingId,
+      summary: "Old summary",
+      actionItems: [],
+      summaryStatus: "generating",
+    });
+    const before = await t.query(api.notes.getByMeeting, { meetingId });
+    await t.mutation(api.notes.saveMine, { meetingId, mine: "Updated personal notes" });
+    const after = await t.query(api.notes.getByMeeting, { meetingId });
+    expect(after?.summaryStartedAt).toBe(before?.summaryStartedAt);
+  });
+
+  it("refuses deleting unverified storageId when meeting does not exist", async () => {
+    const t = convexTest(schema, modules);
+    const fakeMeetingId = await t.mutation(api.meetings.create, {
+      title: "Temp",
+      source: "note",
+      status: "ready",
+    });
+    await t.mutation(api.meetings.removePermanently, { id: fakeMeetingId });
+    // Calling attachAudio with a deleted meeting ID must throw ConvexError
+    const blobId = await t.run(async (ctx) => {
+      return await ctx.storage.store(new Blob(["abc"], { type: "audio/mpeg" }));
+    });
+    await expect(
+      t.mutation(api.meetings.attachAudio, {
+        id: fakeMeetingId,
+        storageId: blobId,
+        fileName: "test.mp3",
+        mimeType: "audio/mpeg",
+      }),
+    ).rejects.toThrow("Meeting not found");
+    // The unverified blob must NOT have been deleted (use getUrl; convex-test lacks storageGetMetadata)
+    const stillThere = await t.run(async (ctx) => await ctx.storage.getUrl(blobId));
+    expect(stillThere).not.toBeNull();
+  });
 });

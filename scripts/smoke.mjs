@@ -11,19 +11,24 @@ const client = new ConvexHttpClient(convexUrl);
 
 console.log(`Smoke testing Kefi against ${convexUrl}...`);
 
-// 1. Check rate limiter status
+// 1. Check rate limiter status and assert all 6 buckets are present
 const usage = await client.query(api.usage.getStatus, {});
+for (const bucket of ["summary", "ask", "link", "streamToken", "upload", "transcribe"]) {
+  if (!usage[bucket] || typeof usage[bucket].limit !== "number") {
+    throw new Error(`Missing rate limiter bucket: ${bucket}`);
+  }
+}
 console.log("Rate limiter status:", JSON.stringify(usage));
 
 // 2. Check Sentry public config endpoint
 const reporting = await client.query(api.reporting.config, {});
 console.log("Sentry reporting configured:", Boolean(reporting.dsn));
 
-// 3. Create meeting, upsert transcript, verify quote-checked flow, then clean up
+// 3. Create recording meeting, upsert transcript, finish recording, verify quote-checked flow, then clean up
 const meetingId = await client.mutation(api.meetings.create, {
   title: "Smoke Test Meeting",
-  source: "note",
-  status: "ready",
+  source: "live",
+  status: "recording",
   language: "en",
 });
 
@@ -36,6 +41,11 @@ try {
     startMs: 4_000,
     endMs: 9_000,
     isFinal: true,
+  });
+
+  await client.mutation(api.meetings.finishRecording, {
+    id: meetingId,
+    durationMs: 9_000,
   });
 
   await client.mutation(api.notes.saveMine, {
