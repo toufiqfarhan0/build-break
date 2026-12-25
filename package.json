@@ -4,30 +4,40 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/build-static.mjs",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/format.test.ts",
+    "test": "vitest run",
+    "test:node": "node --experimental-strip-types --test src/lib/format.test.ts",
     "typecheck": "tsc --noEmit",
     "convex:dev": "convex dev",
     "convex:deploy": "convex deploy",
-    "convex:codegen": "convex codegen"
+    "convex:codegen": "convex codegen",
+    "deploy:site": "npx @convex-dev/static-hosting deploy -d out --build-command \"npm run build\"",
+    "upload:site:dev": "npx @convex-dev/static-hosting upload -d out --build --build-command \"npm run build\"",
+    "smoke": "node --env-file=.env.local scripts/smoke.mjs"
   },
   "dependencies": {
+    "@convex-dev/rate-limiter": "^0.5.0",
+    "@convex-dev/static-hosting": "^0.2.2",
     "assemblyai": "^4.44.1",
     "convex": "^1.52.0",
     "gsap": "^3.15.1",
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "@sentry/react": "^11.28.0"
   },
   "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "convex-test": "^0.0.76",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
   }
 }
