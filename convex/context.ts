@@ -63,7 +63,7 @@ export const importUrl = action({
 
     if (!response.ok) {
       throw new ConvexError(
-        `Could not read that page via Firecrawl (HTTP ${response.status}).`,
+        "Could not read that page via Firecrawl. Make sure the URL is public and reachable.",
       );
     }
 

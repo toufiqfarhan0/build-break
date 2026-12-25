@@ -73,23 +73,29 @@ export interface VerificationReport {
 }
 
 const NEGATION_PATTERN =
-  /\b(?:not|never|no|none|neither|nor|don't|dont|won't|wont|can't|cant|cannot|didn't|didnt|isn't|isnt|aren't|arent|wasn't|wasnt|weren't|werent|shouldn't|shouldnt|wouldn't|wouldnt|couldn't|couldnt|refuse|refused|reject|rejected|cancel|canceled|cancelled|drop|dropped|avoid|halt|stop)\b/i;
+  /\b(?:not|never|no|none|neither|nor|don't|dont|doesn't|doesnt|won't|wont|can't|cant|cannot|didn't|didnt|haven't|havent|hasn't|hasnt|hadn't|hadnt|isn't|isnt|aren't|arent|wasn't|wasnt|weren't|werent|shouldn't|shouldnt|wouldn't|wouldnt|couldn't|couldnt|mustn't|mustnt|without|unless|refuse|refused|reject|rejected|cancel|canceled|cancelled|postpone|postponed|delay|delayed|defer|deferred|pause|paused|avoid|halt)\b/i;
+
+const CLAIM_NEGATION_PATTERN =
+  /\b(?:not|never|no|none|neither|nor|don't|dont|doesn't|doesnt|won't|wont|can't|cant|cannot|didn't|didnt|haven't|havent|hasn't|hasnt|hadn't|hadnt|isn't|isnt|aren't|arent|wasn't|wasnt|weren't|werent|shouldn't|shouldnt|wouldn't|wouldnt|couldn't|couldnt|mustn't|mustnt|without|unless|refuse|refused|reject|rejected|cancel|canceled|cancelled|postpone|postponed|delay|delayed|defer|deferred|pause|paused|avoid|halt)\b/i;
+
+const CJK_SCRIPT_PATTERN = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0e00-\u0e7f]/;
 
 /**
- * Normalizes text for deterministic literal quote matching:
+ * Normalizes text for deterministic literal quote matching (Unicode-safe across all 32 languages):
  * - Lowercases
  * - Converts curly quotes/dashes to ASCII equivalents
- * - Strips punctuation so minor transcript comma/period differences don't cause false drops
+ * - Keeps Unicode letters, combining marks, numbers, and apostrophes (so Devanagari, Arabic, CJK, accented Latin stay intact)
  * - Collapses whitespace to single spaces
  */
 export function normalizeForQuoteMatch(input: string): string {
   return input
     .toLowerCase()
+    .normalize("NFC")
     .replace(/[\u2018\u2019\u201B\u2032]/g, "'")
     .replace(/[\u201C\u201D\u201F\u2033]/g, '"')
     .replace(/[\u2013\u2014]/g, " ")
     .replace(/\.{2,}|\u2026/g, " ")
-    .replace(/[^a-z0-9'\s]/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N}'\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -99,50 +105,99 @@ export function countNormalizedWords(input: string): number {
   return norm ? norm.split(" ").length : 0;
 }
 
+function hasSufficientQuoteLength(normQuote: string): boolean {
+  const words = normQuote.split(" ").filter(Boolean);
+  if (words.length >= MIN_QUOTE_WORDS) return true;
+  // Non-whitespace scripts (Chinese, Japanese, Korean, Thai) often have few spaces.
+  const compact = normQuote.replace(/\s+/g, "");
+  return CJK_SCRIPT_PATTERN.test(compact) && compact.length >= 8;
+}
+
 /**
- * Strips leading speaker labels or timestamps an LLM might echo inside a quote,
+ * Strips leading timestamps and optional known speaker labels an LLM might echo inside a quote,
  * e.g. `[0:41] Kara: "Let's lock..."` -> `Let's lock...`.
+ * Preserves content colons such as `"Not happening: ship beta today"`.
  */
-export function cleanCandidateQuote(raw: string): string {
-  return raw
-    .trim()
-    .replace(/^\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*/g, "")
-    .replace(/^[^:]{1,32}:\s+/, "")
+export function cleanCandidateQuote(raw: string, knownSpeakers: string[] = []): string {
+  let out = raw.trim();
+  const hadTimestamp = /^\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*/.test(out);
+  out = out.replace(/^\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*/, "");
+
+  const prefixMatch = out.match(/^([^:]{1,32}):\s+(.+)$/);
+  if (prefixMatch) {
+    const label = prefixMatch[1].trim();
+    const labelLower = label.toLowerCase();
+    const isKnown =
+      hadTimestamp ||
+      /^speaker\s+[a-z0-9]{1,8}$/i.test(label) ||
+      knownSpeakers.some((s) => s.toLowerCase() === labelLower);
+    if (isKnown) {
+      out = prefixMatch[2];
+    }
+  }
+
+  return out
     .replace(/^["'\u201C\u201D\u2018\u2019]+|["'\u201C\u201D\u2018\u2019]+$/g, "")
     .trim();
 }
 
+function extractEnclosingSnippet(fullText: string, rawQuote: string): string {
+  const trimmed = fullText.trim();
+  if (trimmed.length <= 280) return trimmed;
+  const idx = trimmed.toLowerCase().indexOf(rawQuote.toLowerCase());
+  if (idx === -1) return trimmed.slice(0, 280);
+  const start = Math.max(0, idx - 110);
+  const end = Math.min(trimmed.length, idx + rawQuote.length + 110);
+  const prefix = start > 0 ? "…" : "";
+  const suffix = end < trimmed.length ? "…" : "";
+  return `${prefix}${trimmed.slice(start, end).trim()}${suffix}`;
+}
+
+function extractEnclosingSentence(fullText: string, rawQuote: string): string {
+  const sentences = fullText.split(/(?<=[.!?।])\s+/);
+  const normQuote = normalizeForQuoteMatch(rawQuote);
+  if (!normQuote) return fullText;
+  const needle = ` ${normQuote} `;
+  const found = sentences.find((s) => ` ${normalizeForQuoteMatch(s)} `.includes(needle));
+  return found ?? fullText;
+}
+
 /**
- * Flags potential negation inversion: when the enclosing source sentence contains
- * a negation token BEFORE the matched quote, but neither the quote nor the claim text
- * carries negation (e.g., source says "We are NOT issuing refunds", quote crops to
- * "issuing refunds for the beta tier").
+ * Flags potential negation inversion using the FULL untruncated enclosing sentence:
+ * checks both a leading window and a short trailing clause around the matched quote.
+ * Avoids cross-sentence false positives (e.g. "No worries. Let's ship Tuesday.").
  */
 export function detectNegationRisk(
-  contextSnippet: string,
+  fullSourceText: string,
   matchedQuote: string,
   claimText?: string,
 ): boolean {
-  const normContext = normalizeForQuoteMatch(contextSnippet);
+  const sentence = extractEnclosingSentence(fullSourceText, matchedQuote);
+  const normContext = normalizeForQuoteMatch(sentence);
   const normQuote = normalizeForQuoteMatch(matchedQuote);
   if (!normContext || !normQuote) return false;
 
   const idx = normContext.indexOf(normQuote);
-  if (idx <= 0) return false;
+  if (idx === -1) return false;
 
-  const leading = normContext.slice(Math.max(0, idx - 60), idx);
-  if (!NEGATION_PATTERN.test(leading)) return false;
+  const leading = idx > 0 ? normContext.slice(Math.max(0, idx - 70), idx) : "";
+  const trailingStart = idx + normQuote.length;
+  const trailing = normContext.slice(trailingStart, trailingStart + 40);
+
+  if (!NEGATION_PATTERN.test(leading) && !NEGATION_PATTERN.test(trailing)) {
+    return false;
+  }
 
   // Safe if the quote itself or the claim text already explicitly reflects negation.
-  if (NEGATION_PATTERN.test(normQuote)) return false;
-  if (claimText && NEGATION_PATTERN.test(normalizeForQuoteMatch(claimText))) {
+  if (CLAIM_NEGATION_PATTERN.test(normQuote)) return false;
+  if (claimText && CLAIM_NEGATION_PATTERN.test(normalizeForQuoteMatch(claimText))) {
     return false;
   }
   return true;
 }
 
 /**
- * Verifies that a quote appears word-for-word (after punctuation/case normalization)
+ * Verifies that a quote appears word-for-word (after Unicode-safe punctuation/case normalization)
  * in either a transcript segment or the user's personal notes.
  * Returns both the match and a diagnostic reason when rejected.
  */
@@ -157,14 +212,14 @@ export function inspectQuoteMatch(
     return { match: null, reason: "missing_quote" };
   }
 
-  const cleaned = cleanCandidateQuote(rawQuote);
+  const knownLabels = speakers.flatMap((s) => [s.label, `Speaker ${s.id}`]);
+  const cleaned = cleanCandidateQuote(rawQuote, knownLabels);
   const normQuote = normalizeForQuoteMatch(cleaned);
   if (!normQuote) {
     return { match: null, reason: "missing_quote" };
   }
 
-  const words = normQuote.split(" ");
-  if (words.length < MIN_QUOTE_WORDS) {
+  if (!hasSufficientQuoteLength(normQuote)) {
     return {
       match: null,
       reason: "too_short",
@@ -173,18 +228,20 @@ export function inspectQuoteMatch(
   }
 
   const speakerMap = new Map(speakers.map((s) => [s.id, s.label]));
-  const paddedNeedle = ` ${normQuote} `;
+  const isCjkQuote = CJK_SCRIPT_PATTERN.test(normQuote);
+  const needle = isCjkQuote ? normQuote : ` ${normQuote} `;
 
   // 1. Check single transcript segments first for exact speaker + timestamp attribution.
   for (const seg of segments) {
     const normSeg = ` ${normalizeForQuoteMatch(seg.text)} `;
-    if (normSeg.includes(paddedNeedle)) {
-      const contextSnippet = seg.text.trim().slice(0, 280);
+    if (normSeg.includes(needle)) {
+      const fullText = seg.text.trim();
+      const contextSnippet = extractEnclosingSnippet(fullText, cleaned);
       return {
         match: {
           quote: cleaned,
           contextSnippet,
-          negationRisk: detectNegationRisk(contextSnippet, cleaned, claimText),
+          negationRisk: detectNegationRisk(fullText, cleaned, claimText),
           speakerId: seg.speakerId,
           speakerLabel: speakerMap.get(seg.speakerId) ?? `Speaker ${seg.speakerId}`,
           startMs: seg.startMs,
@@ -198,13 +255,13 @@ export function inspectQuoteMatch(
   for (let i = 0; i < segments.length - 1; i += 1) {
     const merged = `${segments[i].text.trim()} ${segments[i + 1].text.trim()}`;
     const normCombined = ` ${normalizeForQuoteMatch(merged)} `;
-    if (normCombined.includes(paddedNeedle)) {
-      const contextSnippet = merged.slice(0, 280);
+    if (normCombined.includes(needle)) {
+      const contextSnippet = extractEnclosingSnippet(merged, cleaned);
       return {
         match: {
           quote: cleaned,
           contextSnippet,
-          negationRisk: detectNegationRisk(contextSnippet, cleaned, claimText),
+          negationRisk: detectNegationRisk(merged, cleaned, claimText),
           speakerId: segments[i].speakerId,
           speakerLabel:
             speakerMap.get(segments[i].speakerId) ?? `Speaker ${segments[i].speakerId}`,
@@ -218,19 +275,19 @@ export function inspectQuoteMatch(
   // 3. Fall back to personal notes written by the user.
   if (personalNotes.trim()) {
     const normNotes = ` ${normalizeForQuoteMatch(personalNotes)} `;
-    if (normNotes.includes(paddedNeedle)) {
-      // Find the line containing the quote for clean context display.
+    if (normNotes.includes(needle)) {
       const lines = personalNotes.split("\n");
       const matchingLine =
         lines.find((line) =>
-          ` ${normalizeForQuoteMatch(line)} `.includes(paddedNeedle),
+          ` ${normalizeForQuoteMatch(line)} `.includes(needle),
         ) ?? cleaned;
-      const contextSnippet = matchingLine.trim().slice(0, 280);
+      const fullLine = matchingLine.trim();
+      const contextSnippet = extractEnclosingSnippet(fullLine, cleaned);
       return {
         match: {
           quote: cleaned,
           contextSnippet,
-          negationRisk: detectNegationRisk(contextSnippet, cleaned, claimText),
+          negationRisk: detectNegationRisk(fullLine, cleaned, claimText),
           source: "notes",
         },
       };
@@ -294,7 +351,6 @@ export function verifyMeetingClaims(input: {
     if (!text) continue;
     const dedupeKey = normalizeForQuoteMatch(text);
     if (!dedupeKey || seenActionTexts.has(dedupeKey)) continue;
-    seenActionTexts.add(dedupeKey);
 
     totalProposed += 1;
     const result = inspectQuoteMatch(
@@ -317,6 +373,7 @@ export function verifyMeetingClaims(input: {
       continue;
     }
 
+    seenActionTexts.add(dedupeKey);
     if (result.match.negationRisk) negationWarningCount += 1;
 
     actionItems.push({
@@ -344,7 +401,6 @@ export function verifyMeetingClaims(input: {
     if (!text) continue;
     const dedupeKey = normalizeForQuoteMatch(text);
     if (!dedupeKey || seenDecisionTexts.has(dedupeKey)) continue;
-    seenDecisionTexts.add(dedupeKey);
 
     totalProposed += 1;
     const result = inspectQuoteMatch(
@@ -367,6 +423,7 @@ export function verifyMeetingClaims(input: {
       continue;
     }
 
+    seenDecisionTexts.add(dedupeKey);
     if (result.match.negationRisk) negationWarningCount += 1;
 
     decisions.push({

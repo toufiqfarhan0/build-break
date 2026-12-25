@@ -106,7 +106,7 @@ export const tryStartSummaryInternal = internalMutation({
 
     if (
       existing?.summaryStatus === "generating" &&
-      now - existing.updatedAt < STALE_GENERATING_MS
+      now - (existing.summaryStartedAt ?? existing.updatedAt) < STALE_GENERATING_MS
     ) {
       return { ok: false as const, reason: "busy" as const, message: "" };
     }
@@ -123,6 +123,7 @@ export const tryStartSummaryInternal = internalMutation({
     if (existing) {
       await ctx.db.patch(existing._id, {
         summaryStatus: "generating",
+        summaryStartedAt: now,
         summaryError: undefined,
         updatedAt: now,
       });
@@ -133,6 +134,7 @@ export const tryStartSummaryInternal = internalMutation({
         summary: "",
         actionItems: [],
         summaryStatus: "generating",
+        summaryStartedAt: now,
         updatedAt: now,
       });
     }
@@ -155,6 +157,7 @@ export const setSummaryErrorInternal = internalMutation({
     if (!existing) return;
     await ctx.db.patch(existing._id, {
       summaryStatus: "error",
+      summaryStartedAt: undefined,
       summaryError: args.summaryError.slice(0, 300),
       updatedAt: Date.now(),
     });
@@ -195,6 +198,7 @@ export const saveSummaryInternal = internalMutation({
         droppedClaims: args.droppedClaims,
         verification: args.verification,
         summaryStatus: args.summaryStatus,
+        summaryStartedAt: undefined,
         summaryError: args.summaryError,
         updatedAt: now,
       });

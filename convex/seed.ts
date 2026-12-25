@@ -59,7 +59,7 @@ export const loadSampleWorkspace = mutation({
       {
         turnOrder: 1,
         speakerId: "B",
-        text: "I tested live mic streaming on Chrome and Safari. Token minting via Convex takes under 250 milliseconds.",
+        text: "I tested live tab + mic streaming on Chrome and Edge. Token minting via Convex takes under 250 milliseconds.",
         startMs: 24_000,
         endMs: 36_000,
       },
@@ -73,7 +73,7 @@ export const loadSampleWorkspace = mutation({
       {
         turnOrder: 3,
         speakerId: "A",
-        text: "Agreed. Ray, can you double check speaker rename sync before we deploy to Vercel?",
+        text: "Agreed. Ray, can you double check speaker rename sync before we deploy to Convex?",
         startMs: 56_000,
         endMs: 65_000,
       },
@@ -98,7 +98,7 @@ export const loadSampleWorkspace = mutation({
       meetingId: m1,
       mine: "- Double-check live URL before Sunday night\n- Keep the demo video under 90 seconds\n- Confirm public repo has hackathon.md",
       summary:
-        "### Launch plan\nPublish the landing page on **Tuesday**. Lincoln handles the public announcement on **Wednesday morning**.\n\n### Technical readiness\n- Live mic streaming verified on Chrome and Safari with short-lived AssemblyAI tokens.\n- Speaker label edits propagate in real time through Convex.",
+        "### Launch plan\nPublish the landing page on **Tuesday**. Lincoln handles the public announcement on **Wednesday morning**.\n\n### Technical readiness\n- Live tab + mic streaming verified on Chrome and Edge with short-lived AssemblyAI tokens.\n- Speaker label edits propagate in real time through Convex.",
       actionItems: [
         {
           id: "sample-1",

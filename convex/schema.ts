@@ -151,6 +151,7 @@ export default defineSchema({
       v.literal("ready"),
       v.literal("error"),
     ),
+    summaryStartedAt: v.optional(v.number()),
     summaryError: v.optional(v.string()),
     updatedAt: v.number(),
   })

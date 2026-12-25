@@ -6,6 +6,35 @@ import { allowance, comeBack } from "./usage";
 
 const MAX_AUDIO_BYTES = 250 * 1024 * 1024; // 250 MB safety cap
 
+const ALLOWED_AUDIO_MIMES = new Set([
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/m4a",
+  "audio/aac",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/wave",
+  "audio/ogg",
+  "audio/webm",
+  "audio/flac",
+  "audio/x-flac",
+  "video/mp4",
+  "video/webm",
+]);
+
+const ALLOWED_LANGUAGES = new Set([
+  "auto", "af", "ar", "ca", "da", "de", "en", "es", "et", "fa", "fi", "fr",
+  "gl", "he", "hi", "it", "ja", "ko", "mr", "nl", "nn", "no", "pt", "ro",
+  "ru", "sv", "tr", "ur", "vi", "xh", "yue", "zh", "zu",
+]);
+
+function sanitizeFileName(raw: string): string {
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f-\u009f/\\]/g, "_").trim();
+  return (cleaned || "audio").slice(0, 180);
+}
+
 export const list = query({
   args: {
     folderId: v.optional(v.id("folders")),
@@ -196,12 +225,14 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const now = Date.now();
     const safeTitle = (args.title?.trim() || "Untitled meeting").slice(0, 120);
+    const requestedLang = args.language?.trim().toLowerCase() || "en";
+    const safeLang = ALLOWED_LANGUAGES.has(requestedLang) ? requestedLang : "en";
     const meetingId = await ctx.db.insert("meetings", {
       title: safeTitle,
       folderId: args.folderId,
       source: args.source,
       status: args.status ?? (args.source === "live" ? "recording" : "idle"),
-      language: args.language ?? "en",
+      language: safeLang,
       // Streaming diarization emits real speaker IDs ("A", "B", ...) dynamically.
       speakers: [],
       startedAt: now,
@@ -444,6 +475,43 @@ export const generateUploadUrl = mutation({
   },
 });
 
+export const tryStartTranscriptionInternal = internalMutation({
+  args: { id: v.id("meetings") },
+  handler: async (ctx, args) => {
+    const meeting = await ctx.db.get(args.id);
+    if (!meeting) {
+      return { ok: false as const, reason: "not_found" as const, message: "Meeting not found." };
+    }
+    if (meeting.assemblyTranscriptId) {
+      return { ok: false as const, reason: "already_started" as const, message: "" };
+    }
+    if (!meeting.audioStorageId) {
+      await ctx.db.patch(args.id, {
+        status: "error",
+        errorMessage: "No audio file attached to this meeting.",
+        updatedAt: Date.now(),
+      });
+      return { ok: false as const, reason: "no_audio" as const, message: "No audio file attached to this meeting." };
+    }
+    const limit = await allowance.limit(ctx, "transcribe");
+    if (!limit.ok) {
+      const msg = `Today's free demo limit for transcriptions has been reached. Try again ${comeBack(limit.retryAfter ?? 60_000)}.`;
+      await ctx.db.patch(args.id, {
+        status: "error",
+        errorMessage: msg,
+        updatedAt: Date.now(),
+      });
+      return { ok: false as const, reason: "rate_limited" as const, message: msg };
+    }
+    await ctx.db.patch(args.id, {
+      status: "transcribing",
+      errorMessage: undefined,
+      updatedAt: Date.now(),
+    });
+    return { ok: true as const };
+  },
+});
+
 export const attachAudio = mutation({
   args: {
     id: v.id("meetings"),
@@ -454,29 +522,43 @@ export const attachAudio = mutation({
   handler: async (ctx, args) => {
     const meeting = await ctx.db.get(args.id);
     if (!meeting) {
-      await ctx.storage.delete(args.storageId);
-      throw new Error("Meeting not found.");
+      // Never delete an unverified storageId when the target meeting doesn't exist.
+      throw new ConvexError("Meeting not found.");
     }
 
     const meta = await ctx.storage.getMetadata(args.storageId);
     if (!meta) {
-      throw new Error("Uploaded audio file was not found in storage.");
+      throw new ConvexError("Uploaded audio file was not found in storage.");
+    }
+    if (meta.size <= 0) {
+      throw new ConvexError("Audio file is empty.");
     }
     if (meta.size > MAX_AUDIO_BYTES) {
-      await ctx.storage.delete(args.storageId);
-      throw new Error("Audio file exceeds the 250 MB limit.");
+      throw new ConvexError("Audio file exceeds the 250 MB limit.");
     }
-    const contentType = meta.contentType || args.mimeType;
-    if (
-      !contentType ||
-      (!contentType.startsWith("audio/") &&
-        !contentType.startsWith("video/mp4") &&
-        !contentType.startsWith("video/webm"))
-    ) {
-      await ctx.storage.delete(args.storageId);
+
+    const rawMime = (meta.contentType || args.mimeType || "")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
+    if (!ALLOWED_AUDIO_MIMES.has(rawMime)) {
       throw new ConvexError(
-        "Unsupported file type. Upload MP3, M4A, WAV, OGG, or WebM.",
+        "Unsupported file type. Upload MP3, M4A, WAV, OGG, FLAC, or WebM.",
       );
+    }
+
+    // Refuse attaching a storage blob that already belongs to another meeting.
+    const existingOwners = await ctx.db
+      .query("meetings")
+      .withIndex("by_updatedAt")
+      .order("desc")
+      .take(200);
+    if (
+      existingOwners.some(
+        (m) => m._id !== args.id && m.audioStorageId === args.storageId,
+      )
+    ) {
+      throw new ConvexError("That audio file is already attached to another meeting.");
     }
 
     // Delete replaced audio blob to prevent storage leaks.
@@ -486,14 +568,16 @@ export const attachAudio = mutation({
 
     await ctx.db.patch(args.id, {
       audioStorageId: args.storageId,
-      audioFileName: args.fileName.slice(0, 180),
-      audioMimeType: contentType,
-      status: "transcribing",
+      audioFileName: sanitizeFileName(args.fileName),
+      audioMimeType: rawMime,
+      assemblyTranscriptId: undefined,
+      status: "uploading",
       errorMessage: undefined,
       updatedAt: Date.now(),
     });
 
     // Schedule transcription server-side so tab close never orphans the job.
+    // startTranscriptionJob atomically transitions status "uploading" -> "transcribing".
     await ctx.scheduler.runAfter(
       0,
       internal.assemblyai.transcribeUploadedAudioInternal,
