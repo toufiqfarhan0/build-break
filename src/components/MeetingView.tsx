@@ -6,12 +6,16 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import {
   Calendar,
+  Check,
+  Link2,
   Loader2,
   MessageSquare,
   RotateCw,
+  Share2,
   Trash2,
   Upload,
   Users,
+  X,
 } from "lucide-react";
 import {
   buildMeetingMarkdown,
@@ -23,6 +27,7 @@ import { FolderBadgeIcon } from "./MarkdownBlock";
 import { TranscriptPane } from "./TranscriptPane";
 import { NotesPane } from "./NotesPane";
 import { SummaryPane } from "./SummaryPane";
+import { ImportUrlModal } from "./ImportUrlModal";
 import type { FolderItem } from "./Sidebar";
 import type { AskScope, CitationTarget } from "@/lib/types";
 
@@ -50,6 +55,7 @@ export function MeetingView({
   const renameMeeting = useMutation(api.meetings.rename);
   const setFolder = useMutation(api.meetings.setFolder);
   const renameSpeaker = useMutation(api.meetings.renameSpeaker);
+  const clearContext = useMutation(api.meetings.clearContext);
   const trashMeeting = useMutation(api.meetings.trash);
   const saveMine = useMutation(api.notes.saveMine);
   const toggleActionItem = useMutation(api.notes.toggleActionItem);
@@ -63,6 +69,8 @@ export function MeetingView({
   const [actionError, setActionError] = useState<string | null>(null);
   const [highlightMs, setHighlightMs] = useState<number | undefined>(undefined);
   const [highlightSeq, setHighlightSeq] = useState<number | undefined>(undefined);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   // Sync title only when not actively editing so streaming updates never erase keystrokes.
   useEffect(() => {
@@ -122,7 +130,26 @@ export function MeetingView({
 
   const canSummarize =
     segments.some((s) => s.text.trim().length > 0) ||
-    Boolean(note?.mine?.trim());
+    Boolean(note?.mine?.trim()) ||
+    Boolean(meeting.contextText?.trim());
+
+  const handleCopyWatchLink = async () => {
+    const url = `${window.location.origin}/app/?meeting=${encodeURIComponent(meetingId)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 1800);
+    } catch {
+      setActionError("Clipboard copy failed — copy the URL from your address bar.");
+    }
+  };
+
+  const handleJumpToQuote = (startMs: number) => {
+    setUserPickedTab(true);
+    setTab("transcript");
+    setHighlightMs(startMs);
+    setHighlightSeq(Date.now());
+  };
 
   const handleTitleBlur = async () => {
     setIsEditingTitle(false);
@@ -200,7 +227,7 @@ export function MeetingView({
 
   return (
     <div className="h-full w-full overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-3xl flex-col px-8 pt-8 pb-16">
+      <div className="mx-auto flex w-full max-w-4xl flex-col px-8 pt-8 pb-16">
       {/* Title */}
       <input
         value={titleDraft}
@@ -264,12 +291,34 @@ export function MeetingView({
 
         <div className="ml-auto flex items-center gap-1.5">
           <button
+            onClick={() => void handleCopyWatchLink()}
+            title="Copy live watch link so another tab or person sees updates in real time"
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-line bg-float px-2.5 text-[12px] font-medium text-written hover:bg-card"
+          >
+            {shareCopied ? (
+              <Check className="h-3.5 w-3.5 text-status-live" />
+            ) : (
+              <Share2 className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden sm:inline">{shareCopied ? "Copied" : "Watch link"}</span>
+          </button>
+
+          <button
+            onClick={() => setImportModalOpen(true)}
+            title="Import a public doc, spec, or agenda URL via Firecrawl"
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-line bg-float px-2.5 text-[12px] font-medium text-written hover:bg-card"
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Link</span>
+          </button>
+
+          <button
             onClick={() => onOpenUploadForMeeting(meetingId)}
             title="Upload audio file for this meeting"
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-line bg-float px-2.5 text-[12px] font-medium text-written hover:bg-card"
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-line bg-float px-2.5 text-[12px] font-medium text-written hover:bg-card"
           >
             <Upload className="h-3.5 w-3.5" />
-            <span>Audio</span>
+            <span className="hidden sm:inline">Audio</span>
           </button>
 
           <button
@@ -295,6 +344,33 @@ export function MeetingView({
           </button>
         </div>
       </div>
+
+      {/* Imported Firecrawl pre-read context chip */}
+      {meeting.contextUrl && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line bg-card/70 px-3 py-2 text-[12px]">
+          <a
+            href={meeting.contextUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-w-0 items-center gap-2 text-written hover:text-accent"
+          >
+            <Link2 className="h-3.5 w-3.5 shrink-0 text-accent" />
+            <span className="truncate font-medium">
+              {meeting.contextTitle || meeting.contextUrl}
+            </span>
+            <span className="shrink-0 text-[11px] text-muted">
+              Pre-read · Firecrawl{meeting.contextTruncated ? " (trimmed)" : ""}
+            </span>
+          </a>
+          <button
+            onClick={() => void clearContext({ id: meetingId })}
+            aria-label="Remove imported pre-read link"
+            className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted hover:bg-float hover:text-danger"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Audio player if stored in Convex */}
       {meeting.audioUrl && (
@@ -391,6 +467,8 @@ export function MeetingView({
           <SummaryPane
             summary={note?.summary ?? ""}
             actionItems={note?.actionItems ?? []}
+            decisions={note?.decisions ?? []}
+            verification={note?.verification}
             summaryStatus={note?.summaryStatus ?? "idle"}
             summaryError={
               note?.summaryError
@@ -402,11 +480,22 @@ export function MeetingView({
             onToggleActionItem={async (itemId) => {
               await toggleActionItem({ meetingId, itemId });
             }}
+            onJumpToQuote={handleJumpToQuote}
             onCopyMarkdown={handleCopyMarkdown}
             onDownloadMarkdown={handleDownloadMarkdown}
           />
         )}
       </div>
+
+      {importModalOpen && (
+        <ImportUrlModal
+          meetingId={meetingId}
+          onClose={() => setImportModalOpen(false)}
+          onImported={() => {
+            setActionError(null);
+          }}
+        />
+      )}
       </div>
     </div>
   );
