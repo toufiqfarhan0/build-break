@@ -184,6 +184,13 @@ export const gatherContextInternal = internalQuery({
           text: `[Notes] ${note.mine.slice(0, 450)}`,
         });
       }
+      if (m.contextText?.trim()) {
+        summaryItems.push({
+          meetingId: m._id,
+          meetingTitle: m.title,
+          text: `[Pre-read: ${m.contextTitle || m.contextUrl || "Imported page"}] ${m.contextText.slice(0, 650)}`,
+        });
+      }
     }
 
     // Interleave reserved summary budget (up to 10) + top matching segments (up to 22).
