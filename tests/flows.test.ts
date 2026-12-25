@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { convexTest } from "convex-test";
 import schema from "../convex/schema";
-import { api } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
 
 const modules = import.meta.glob("../convex/**/*.*s");
 
@@ -97,5 +97,87 @@ describe("Convex meeting flows", () => {
     const second = await t.mutation(api.seed.loadSampleWorkspace, {});
     expect(second.seeded).toBe(false);
     expect(await t.query(api.meetings.list, {})).toHaveLength(3);
+  });
+
+  it("preserves verified decisions, droppedClaims, and verification when summary regen fails", async () => {
+    const t = convexTest(schema, modules);
+    const meetingId = await t.mutation(api.meetings.create, {
+      title: "Policy sync",
+      source: "note",
+      status: "ready",
+    });
+
+    await t.mutation(internal.notes.saveSummaryInternal, {
+      meetingId,
+      summary: "### Decisions\nNo beta refunds.",
+      actionItems: [
+        {
+          id: "ai-1",
+          text: "Update FAQ",
+          done: false,
+          quote: "update the FAQ page today",
+          quoteVerified: true,
+          source: "notes",
+        },
+      ],
+      decisions: [
+        {
+          id: "dec-1",
+          text: "No beta refunds",
+          quote: "we are not issuing beta refunds",
+          quoteVerified: true,
+          source: "notes",
+        },
+      ],
+      droppedClaims: [
+        {
+          kind: "action",
+          text: "Fake task",
+          reason: "not_verbatim",
+        },
+      ],
+      verification: {
+        mode: "quote-checked",
+        totalProposed: 3,
+        verifiedCount: 2,
+        droppedCount: 1,
+        checkedAt: 1000,
+      },
+      summaryStatus: "ready",
+    });
+
+    await t.mutation(internal.notes.setSummaryErrorInternal, {
+      meetingId,
+      summaryError: "Transient timeout",
+    });
+
+    const note = await t.query(api.notes.getByMeeting, { meetingId });
+    expect(note?.summaryStatus).toBe("error");
+    expect(note?.summaryError).toBe("Transient timeout");
+    expect(note?.decisions).toHaveLength(1);
+    expect(note?.droppedClaims).toHaveLength(1);
+    expect(note?.verification?.verifiedCount).toBe(2);
+    expect(note?.actionItems).toHaveLength(1);
+  });
+
+  it("handles Ask clearThread and empty search gracefully", async () => {
+    const t = convexTest(schema, modules);
+    expect(await t.query(api.meetings.search, { queryText: "   " })).toEqual([]);
+
+    await t.mutation(internal.ask.addMessageInternal, {
+      scopeType: "all",
+      scopeId: "all",
+      role: "user",
+      content: "What did we decide?",
+      citations: [],
+    });
+    expect(
+      await t.query(api.ask.listMessages, { scopeType: "all", scopeId: "all" }),
+    ).toHaveLength(1);
+
+    await t.mutation(api.ask.clearThread, { scopeType: "all", scopeId: "all" });
+    expect(
+      await t.query(api.ask.listMessages, { scopeType: "all", scopeId: "all" }),
+    ).toHaveLength(0);
   });
 });

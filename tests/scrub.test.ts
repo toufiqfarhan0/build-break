@@ -80,4 +80,46 @@ describe("scrubSentryEvent", () => {
       "Failed ?token=[redacted]",
     );
   });
+
+  it("scrubs message, transaction, culprit, contexts, tags, logentry, and frame paths", () => {
+    const cleaned = scrubSentryEvent({
+      message: "Crash on ?meeting=abc123 email user@example.com",
+      transaction: "https://kindhearted-gnu-990.convex.site/app/?meeting=abc&token=xyz",
+      culprit: "Bearer tok.en.123 fc-abcdefghijklmnop",
+      tags: { transcript: "secret" },
+      contexts: { custom: { note: "private" } },
+      logentry: { message: "secret log" },
+      exception: {
+        values: [
+          {
+            type: "Error",
+            value: "Boom",
+            stacktrace: {
+              frames: [
+                {
+                  abs_path: "https://kindhearted-gnu-990.convex.site/app/?token=secret#x",
+                  filename: "https://kindhearted-gnu-990.convex.site/meetings/jd7dfakgkv37awj25q9r4xam558mettv",
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+
+    expect(cleaned.tags).toBeUndefined();
+    expect(cleaned.contexts).toBeUndefined();
+    expect(cleaned.logentry).toBeUndefined();
+    expect(cleaned.message).not.toContain("abc123");
+    expect(cleaned.message).not.toContain("user@example.com");
+    expect(cleaned.transaction).toBe("https://kindhearted-gnu-990.convex.site/app/");
+    expect(cleaned.culprit).not.toContain("tok.en.123");
+    expect(cleaned.culprit).not.toContain("fc-abcdefghijklmnop");
+    expect(cleaned.exception?.values?.[0].stacktrace?.frames?.[0].abs_path).toBe(
+      "https://kindhearted-gnu-990.convex.site/app/",
+    );
+    expect(cleaned.exception?.values?.[0].stacktrace?.frames?.[0].filename).toBe(
+      "https://kindhearted-gnu-990.convex.site/meetings/[id]",
+    );
+  });
 });

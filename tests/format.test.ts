@@ -37,11 +37,33 @@ describe("format helpers", () => {
       speakers: [{ id: "A", label: "Kara" }],
       summary: "### Summary\nAll green.",
       mine: "Double-check links.",
-      actionItems: [{ id: "1", text: "Ship Tuesday", done: false }],
+      verification: {
+        mode: "quote-checked",
+        verifiedCount: 2,
+        totalProposed: 3,
+        droppedCount: 1,
+      },
+      decisions: [
+        {
+          text: "Publish Tuesday",
+          quote: "publish the landing page on Tuesday",
+          speakerLabel: "Kara",
+        },
+      ],
+      actionItems: [
+        {
+          id: "1",
+          text: "Ship Tuesday",
+          done: false,
+          quoteVerified: true,
+        },
+      ],
       segments: [{ speakerId: "A", startMs: 12_000, text: "Ship Tuesday." }],
     });
     expect(md).toContain("# Launch sync");
-    expect(md).toContain("Ship Tuesday");
+    expect(md).toContain("Checked by code — 2 of 3 claims");
+    expect(md).toContain("## Verified decisions");
+    expect(md).toContain("[verified]");
     expect(friendlyErrorMessage("[CONVEX A(x)] [Request ID: 1] Error: boom")).toBe(
       "Error: boom",
     );

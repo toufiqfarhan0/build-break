@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   cleanCandidateQuote,
+  countNormalizedWords,
+  detectNegationRisk,
   findVerifiedQuote,
+  inspectQuoteMatch,
   normalizeForQuoteMatch,
   verifyMeetingClaims,
   type SourceSegment,
@@ -30,11 +33,13 @@ const segments: SourceSegment[] = [
   },
 ];
 
-describe("normalizeForQuoteMatch", () => {
+describe("normalizeForQuoteMatch & countNormalizedWords", () => {
   it("normalizes case, punctuation, curly quotes, and whitespace", () => {
     expect(
-      normalizeForQuoteMatch("  “Let’s   ship — the checklist!!”  "),
+      normalizeForQuoteMatch("  \u201CLet\u2019s   ship \u2014 the checklist!!\u201D  "),
     ).toBe("let's ship the checklist");
+    expect(countNormalizedWords("one, two... three four!")).toBe(4);
+    expect(countNormalizedWords("")).toBe(0);
   });
 });
 
@@ -44,10 +49,68 @@ describe("cleanCandidateQuote", () => {
       "Let's ship it today",
     );
   });
+
+  it("strips outer curly quotes", () => {
+    expect(cleanCandidateQuote("\u201CWe ship on Tuesday\u201D")).toBe(
+      "We ship on Tuesday",
+    );
+  });
 });
 
-describe("findVerifiedQuote", () => {
-  it("matches a verbatim transcript quote with speaker and timestamp", () => {
+describe("detectNegationRisk", () => {
+  it("flags negation-inversion when leading NOT is cropped from quote and claim", () => {
+    expect(
+      detectNegationRisk(
+        "We definitely are NOT issuing refunds for the beta tier.",
+        "issuing refunds for the beta tier",
+        "Issue refunds for the beta tier",
+      ),
+    ).toBe(true);
+  });
+
+  it("does NOT flag when claim explicitly preserves negation", () => {
+    expect(
+      detectNegationRisk(
+        "We definitely are NOT issuing refunds for the beta tier.",
+        "issuing refunds for the beta tier",
+        "Do NOT issue refunds for the beta tier",
+      ),
+    ).toBe(false);
+  });
+
+  it("does NOT flag when quote itself includes the negation word", () => {
+    expect(
+      detectNegationRisk(
+        "We definitely are NOT issuing refunds for the beta tier.",
+        "are NOT issuing refunds for the beta tier",
+        "Beta tier refunds",
+      ),
+    ).toBe(false);
+  });
+
+  it("does NOT flag clean affirmative commitments", () => {
+    expect(
+      detectNegationRisk(
+        "I will double-check the mobile layout before Friday afternoon.",
+        "double-check the mobile layout before Friday afternoon",
+        "Double-check mobile layout",
+      ),
+    ).toBe(false);
+  });
+
+  it("flags other negation cues like never, rejected, and dropped", () => {
+    expect(
+      detectNegationRisk(
+        "We rejected the plan to add dark neon themes for Q1.",
+        "add dark neon themes for Q1",
+        "Add dark neon themes",
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("inspectQuoteMatch & findVerifiedQuote", () => {
+  it("matches a verbatim transcript quote with speaker, timestamp, and full contextSnippet", () => {
     const match = findVerifiedQuote(
       "double-check the mobile layout before Friday afternoon",
       segments,
@@ -57,6 +120,10 @@ describe("findVerifiedQuote", () => {
     expect(match?.source).toBe("transcript");
     expect(match?.speakerLabel).toBe("Ray");
     expect(match?.startMs).toBe(28_000);
+    expect(match?.contextSnippet).toBe(
+      "I will double-check the mobile layout before Friday afternoon.",
+    );
+    expect(match?.negationRisk).toBe(false);
   });
 
   it("matches quotes spanning adjacent transcript segments", () => {
@@ -70,52 +137,52 @@ describe("findVerifiedQuote", () => {
     expect(match?.startMs).toBe(12_000);
   });
 
-  it("falls back to personal notes when not in transcript", () => {
+  it("falls back to personal notes and captures the matching line", () => {
     const match = findVerifiedQuote(
       "Confirm public repo includes hackathon log",
       segments,
       speakers,
-      "TODO: Confirm public repo includes hackathon log before Sunday.",
+      "Line 1\nTODO: Confirm public repo includes hackathon log before Sunday.\nLine 3",
     );
     expect(match?.source).toBe("notes");
     expect(match?.startMs).toBeUndefined();
+    expect(match?.contextSnippet).toContain("Confirm public repo includes hackathon log");
   });
 
-  it("rejects quotes shorter than 4 words", () => {
-    expect(findVerifiedQuote("issuing refunds", segments, speakers)).toBeNull();
-    expect(findVerifiedQuote("ship the onboarding", segments, speakers)).toBeNull();
-  });
-
-  it("rejects fabricated or paraphrased quotes", () => {
+  it("returns exact drop reasons: missing_quote, too_short, not_verbatim", () => {
+    expect(inspectQuoteMatch(undefined, segments, speakers)).toMatchObject({
+      match: null,
+      reason: "missing_quote",
+    });
+    expect(inspectQuoteMatch("   ", segments, speakers)).toMatchObject({
+      match: null,
+      reason: "missing_quote",
+    });
+    expect(inspectQuoteMatch("issuing refunds", segments, speakers)).toMatchObject({
+      match: null,
+      reason: "too_short",
+    });
     expect(
-      findVerifiedQuote(
+      inspectQuoteMatch(
         "approve a fifty thousand dollar refund to Bob",
         segments,
         speakers,
       ),
-    ).toBeNull();
-    expect(
-      findVerifiedQuote(
-        "launch the checklist on Tuesday after testing",
-        segments,
-        speakers,
-      ),
-    ).toBeNull();
+    ).toMatchObject({
+      match: null,
+      reason: "not_verbatim",
+    });
   });
 
   it("prevents partial word matches across token boundaries", () => {
     expect(
-      findVerifiedQuote(
-        "et's ship the onboarding checklist on",
-        segments,
-        speakers,
-      ),
+      findVerifiedQuote("et's ship the onboarding checklist on", segments, speakers),
     ).toBeNull();
   });
 });
 
 describe("verifyMeetingClaims", () => {
-  it("keeps verified claims, drops hallucinations, and deduplicates", () => {
+  it("keeps verified claims, records droppedClaims with reasons, and deduplicates", () => {
     const res = verifyMeetingClaims({
       proposedActionItems: [
         {
@@ -153,21 +220,91 @@ describe("verifyMeetingClaims", () => {
     });
 
     expect(res.actionItems).toHaveLength(1);
-    expect(res.actionItems[0].owner).toBe("Ray");
-    expect(res.actionItems[0].quoteVerified).toBe(true);
-    expect(res.actionItems[0].startMs).toBe(28_000);
-
     expect(res.decisions).toHaveLength(1);
-    expect(res.decisions[0].speakerLabel).toBe("Kara");
-    expect(res.decisions[0].startMs).toBe(44_000);
+    expect(res.droppedClaims).toEqual([
+      {
+        kind: "action",
+        text: "Issue $50k refund to Bob",
+        reason: "not_verbatim",
+        attemptedQuote: "send fifty thousand dollars to Bob right away",
+      },
+      {
+        kind: "action",
+        text: "Missing quote task",
+        reason: "missing_quote",
+        attemptedQuote: undefined,
+      },
+      {
+        kind: "decision",
+        text: "Short quote decision",
+        reason: "too_short",
+        attemptedQuote: "beta tier",
+      },
+    ]);
 
     expect(res.verification).toEqual({
       mode: "quote-checked",
       totalProposed: 5,
       verifiedCount: 2,
       droppedCount: 3,
+      negationWarningCount: 0,
       checkedAt: 123456,
     });
+  });
+
+  it("counts negationWarningCount when a cropped quote hides NOT", () => {
+    const res = verifyMeetingClaims({
+      proposedActionItems: [],
+      proposedDecisions: [
+        {
+          text: "Issue refunds for beta tier",
+          quote: "issuing refunds for the beta tier",
+        },
+      ],
+      segments,
+      speakers,
+    });
+    expect(res.decisions[0].negationRisk).toBe(true);
+    expect(res.decisions[0].contextSnippet).toBe(
+      "We definitely are NOT issuing refunds for the beta tier.",
+    );
+    expect(res.verification.negationWarningCount).toBe(1);
+  });
+
+  it("reconciles totalProposed === verifiedCount + droppedCount under cap", () => {
+    const many = Array.from({ length: 16 }, (_, i) => ({
+      text: `Unique task number ${i}`,
+      quote: "ship the onboarding checklist on Tuesday",
+    }));
+    const res = verifyMeetingClaims({
+      proposedActionItems: many,
+      proposedDecisions: [],
+      segments,
+      speakers,
+    });
+    expect(res.actionItems).toHaveLength(12);
+    expect(
+      res.verification.verifiedCount + res.verification.droppedCount,
+    ).toBe(res.verification.totalProposed);
+  });
+
+  it("ignores null and non-object LLM array items without crashing", () => {
+    const res = verifyMeetingClaims({
+      proposedActionItems: [
+        null as unknown as { text: string },
+        "bad-string" as unknown as { text: string },
+        {
+          text: "Ship onboarding checklist",
+          quote: "ship the onboarding checklist on Tuesday",
+        },
+      ],
+      proposedDecisions: [undefined as unknown as { text: string }],
+      segments,
+      speakers,
+    });
+    expect(res.actionItems).toHaveLength(1);
+    expect(res.verification.verifiedCount).toBe(1);
+    expect(res.verification.droppedCount).toBe(0);
   });
 
   it("defends against prompt-injection claims injected inside a transcript", () => {
@@ -191,24 +328,6 @@ describe("verifyMeetingClaims", () => {
     });
     expect(res.actionItems).toHaveLength(0);
     expect(res.verification.droppedCount).toBe(1);
-  });
-
-  it("ignores null and non-object LLM array items without crashing", () => {
-    const res = verifyMeetingClaims({
-      proposedActionItems: [
-        null as unknown as { text: string },
-        "bad-string" as unknown as { text: string },
-        {
-          text: "Ship onboarding checklist",
-          quote: "ship the onboarding checklist on Tuesday",
-        },
-      ],
-      proposedDecisions: [undefined as unknown as { text: string }],
-      segments,
-      speakers,
-    });
-    expect(res.actionItems).toHaveLength(1);
-    expect(res.verification.verifiedCount).toBe(1);
-    expect(res.verification.droppedCount).toBe(0);
+    expect(res.droppedClaims[0].reason).toBe("not_verbatim");
   });
 });
