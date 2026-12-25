@@ -112,3 +112,77 @@ export function AssemblyAiLogo({
     </span>
   );
 }
+
+export function FirecrawlLogo({
+  size = "md",
+  className = "",
+}: {
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const height = size === "sm" ? 17 : 22;
+  const width = Math.round((height * 50) / 72);
+  const textClass =
+    size === "sm"
+      ? "text-[14.5px] font-semibold tracking-[-0.02em]"
+      : "text-[19px] font-semibold tracking-[-0.025em]";
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 ${className}`}
+      aria-label="Firecrawl"
+    >
+      <svg
+        width={width}
+        height={height}
+        viewBox="0 0 50 72"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          fill="#FF5C00"
+          d="M41.715 23.193c-2.762.82-4.844 2.675-6.37 4.69-.327.432-1.01.107-.88-.423 2.92-12.007-.937-21.986-12.961-26.898a.803.803 0 0 0-1.085.937c5.47 21.961-17.537 20.109-14.63 45.005.05.427-.43.72-.78.47-1.09-.782-2.307-2.415-3.142-3.562a.502.502 0 0 0-.887.16c-.665 2.404-.98 4.67-.98 6.92 0 8.749 4.497 16.45 11.304 20.915.39.255.89-.11.758-.557a13.5 13.5 0 0 1-.563-3.697c0-.788.05-1.593.173-2.343.285-1.885.94-3.68 2.04-5.314 3.772-5.663 11.334-11.132 10.127-18.56-.078-.47.477-.78.827-.457 5.328 4.868 6.383 11.415 5.508 17.287-.075.51.564.782.887.382a11.6 11.6 0 0 1 2.892-2.587c.27-.168.63-.04.733.26.602 1.752 1.497 3.397 2.342 5.042a13.46 13.46 0 0 1 .905 9.982.502.502 0 0 0 .755.57C45.5 66.95 50 59.248 50 50.494c0-3.043-.532-6.025-1.54-8.82-2.112-5.862-7.472-10.264-6.117-17.904.065-.365-.273-.682-.628-.577"
+        />
+      </svg>
+      <span className={textClass}>Firecrawl</span>
+    </span>
+  );
+}
+
+export function SentryLogo({
+  size = "md",
+  className = "",
+}: {
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const height = size === "sm" ? 16 : 21;
+  const width = Math.round((height * 256) / 227);
+  const textClass =
+    size === "sm"
+      ? "text-[14.5px] font-semibold tracking-[-0.02em]"
+      : "text-[19px] font-semibold tracking-[-0.025em]";
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 ${className}`}
+      aria-label="Sentry"
+    >
+      <svg
+        width={width}
+        height={height}
+        viewBox="0 0 256 227"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          fill="currentColor"
+          d="M148.368 12.403a23.935 23.935 0 0 0-41.003 0L73.64 70.165c52.426 26.174 87.05 78.177 90.975 136.642h-23.679c-3.918-50.113-34.061-94.41-79.238-116.448l-31.213 53.97a81.595 81.595 0 0 1 47.307 62.375h-54.38a3.895 3.895 0 0 1-3.178-5.69l15.069-25.626a55.046 55.046 0 0 0-17.221-9.738L3.167 191.277a23.269 23.269 0 0 0 8.662 31.982 23.884 23.884 0 0 0 11.583 3.075h74.471a99.432 99.432 0 0 0-41.003-88.72l11.84-20.5c35.679 24.504 55.754 66.038 52.79 109.22h63.094c2.99-65.43-29.047-127.512-84.107-162.986l23.935-41.002a3.947 3.947 0 0 1 5.382-1.384c2.716 1.486 103.993 178.208 105.89 180.258a3.895 3.895 0 0 1-3.486 5.792h-24.396c.307 6.526.307 13.035 0 19.528h24.499A23.528 23.528 0 0 0 256 202.91a23.015 23.015 0 0 0-3.178-11.685L148.368 12.403Z"
+        />
+      </svg>
+      <span className={textClass}>Sentry</span>
+    </span>
+  );
+}
