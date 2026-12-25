@@ -6,11 +6,39 @@ export const speakerValidator = v.object({
   label: v.string(),
 });
 
+export const quoteSourceValidator = v.union(
+  v.literal("transcript"),
+  v.literal("notes"),
+);
+
 export const actionItemValidator = v.object({
   id: v.string(),
   text: v.string(),
   owner: v.optional(v.string()),
   done: v.boolean(),
+  quote: v.optional(v.string()),
+  quoteVerified: v.optional(v.boolean()),
+  startMs: v.optional(v.number()),
+  speakerLabel: v.optional(v.string()),
+  source: v.optional(quoteSourceValidator),
+});
+
+export const decisionValidator = v.object({
+  id: v.string(),
+  text: v.string(),
+  quote: v.string(),
+  quoteVerified: v.boolean(),
+  startMs: v.optional(v.number()),
+  speakerLabel: v.optional(v.string()),
+  source: quoteSourceValidator,
+});
+
+export const verificationValidator = v.object({
+  mode: v.union(v.literal("quote-checked"), v.literal("checklist-fallback")),
+  totalProposed: v.number(),
+  verifiedCount: v.number(),
+  droppedCount: v.number(),
+  checkedAt: v.number(),
 });
 
 export const citationValidator = v.object({
@@ -63,6 +91,10 @@ export default defineSchema({
     assemblyTranscriptId: v.optional(v.string()),
     durationMs: v.optional(v.number()),
     language: v.optional(v.string()),
+    contextUrl: v.optional(v.string()),
+    contextTitle: v.optional(v.string()),
+    contextText: v.optional(v.string()),
+    contextTruncated: v.optional(v.boolean()),
     speakers: v.array(speakerValidator),
     startedAt: v.number(),
     updatedAt: v.number(),
@@ -94,6 +126,8 @@ export default defineSchema({
     mine: v.string(),
     summary: v.string(),
     actionItems: v.array(actionItemValidator),
+    decisions: v.optional(v.array(decisionValidator)),
+    verification: v.optional(verificationValidator),
     summaryStatus: v.union(
       v.literal("idle"),
       v.literal("generating"),
