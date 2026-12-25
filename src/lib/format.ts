@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import type { FolderColorName, Speaker } from "./types";
 
 export function formatTimestamp(ms: number): string {
@@ -87,6 +88,9 @@ export function friendlyErrorMessage(
   err: unknown,
   fallback = "Something went wrong. Please try again.",
 ): string {
+  if (err instanceof ConvexError && typeof err.data === "string" && err.data.trim()) {
+    return err.data.trim().slice(0, 240);
+  }
   const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
   if (!raw.trim()) return fallback;
   // Strip Convex client wrapper/stack traces so users see a concise message.
