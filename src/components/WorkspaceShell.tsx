@@ -41,9 +41,57 @@ export function WorkspaceShell({
   const [selectedMeetingId, setSelectedMeetingId] = useState<
     Id<"meetings"> | undefined
   >(initialMeetingId);
+  const [rawUrlMeetingId, setRawUrlMeetingId] = useState<string | null>(null);
+  const [urlChecked, setUrlChecked] = useState(Boolean(initialMeetingId));
+
+  // Resolve deep links (?meeting=<id> or legacy /meetings/<id>) safely for static hosting.
+  useEffect(() => {
+    if (initialMeetingId || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get("meeting")?.trim();
+    const pathMatch = window.location.pathname.match(/^\/meetings\/([^/]+)\/?$/);
+    let fromPath: string | null = null;
+    if (pathMatch) {
+      try {
+        fromPath = decodeURIComponent(pathMatch[1]);
+      } catch {
+        setToastError("That meeting link is invalid or malformed.");
+        window.history.replaceState(null, "", "/app/");
+        setUrlChecked(true);
+        return;
+      }
+    }
+    const candidate = fromQuery || fromPath;
+    if (candidate) {
+      setRawUrlMeetingId(candidate);
+    } else {
+      setUrlChecked(true);
+    }
+  }, [initialMeetingId]);
+
+  const normalizedUrlMeetingId = useQuery(
+    api.meetings.normalizeId,
+    rawUrlMeetingId ? { rawId: rawUrlMeetingId } : "skip",
+  );
+
+  useEffect(() => {
+    if (!rawUrlMeetingId || normalizedUrlMeetingId === undefined) return;
+    if (normalizedUrlMeetingId) {
+      setSelectedMeetingId(normalizedUrlMeetingId);
+      setView("meeting");
+    } else {
+      setToastError("That meeting link is invalid or no longer exists.");
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => setToastError(null), 5500);
+      window.history.replaceState(null, "", "/app/");
+    }
+    setRawUrlMeetingId(null);
+    setUrlChecked(true);
+  }, [rawUrlMeetingId, normalizedUrlMeetingId]);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
+  void urlChecked;
   const [searchOpen, setSearchOpen] = useState(false);
   const [uploadState, setUploadState] = useState<{
     open: boolean;
@@ -215,7 +263,7 @@ export function WorkspaceShell({
     setSelectedMeetingId(id);
     setView("meeting");
     if (typeof window !== "undefined") {
-      window.history.replaceState(null, "", `/meetings/${id}`);
+      window.history.replaceState(null, "", `/app/?meeting=${encodeURIComponent(id)}`);
     }
     if (startMs !== undefined) {
       setCitationTarget({ meetingId: id, startMs, seq: Date.now() });
@@ -430,8 +478,8 @@ export function WorkspaceShell({
   };
 
   const syncHomeUrl = useCallback(() => {
-    if (typeof window !== "undefined" && window.location.pathname !== "/app") {
-      window.history.replaceState(null, "", "/app");
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", "/app/");
     }
   }, []);
 
