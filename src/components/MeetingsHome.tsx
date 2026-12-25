@@ -108,7 +108,7 @@ export function MeetingsHome({
           <h1 className="text-2xl font-semibold tracking-tight text-ink">
             {heading}
           </h1>
-          <p className="mt-1 max-w-lg text-[13px] whitespace-nowrap text-muted">
+          <p className="mt-1 max-w-lg text-[13px] text-muted">
             {isTrash
               ? "Restore deleted meetings or remove them permanently."
               : "Record tab + mic audio, upload files, or jot notes — no bot joins."}

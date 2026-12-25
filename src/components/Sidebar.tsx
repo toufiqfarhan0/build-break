@@ -253,8 +253,8 @@ export function Sidebar({
           <Trash2 className="h-4 w-4 shrink-0" />
           <span>Trash</span>
         </button>
-        <p className="mt-2 px-2.5 text-[10.5px] text-muted/80">
-          Convex · AssemblyAI
+        <p className="mt-2 px-2.5 text-[10px] leading-tight text-muted/80">
+          Convex · AssemblyAI · Firecrawl · Sentry
         </p>
       </div>
     </aside>

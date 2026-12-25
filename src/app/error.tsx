@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { AlertCircle } from "lucide-react";
+import { friendlyErrorMessage } from "@/lib/format";
 import { reportClientError } from "@/lib/sentry";
 
 export default function AppError({
@@ -25,7 +26,10 @@ export default function AppError({
           </h1>
         </div>
         <p className="mb-4 text-[13px] leading-relaxed text-written">
-          {error.message || "An unexpected error occurred while loading Kefi."}
+          {friendlyErrorMessage(
+            error,
+            "An unexpected error occurred while loading Kefi.",
+          )}
         </p>
         <div className="flex items-center gap-2">
           <button

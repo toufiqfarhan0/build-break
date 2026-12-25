@@ -32,7 +32,7 @@ const jetbrains = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "kefi — Calm meeting notes without a bot",
   description:
-    "Record live from your microphone or upload audio. kefi transcribes with speaker labels, writes structured summaries, and answers questions with direct timestamp links.",
+    "Bot-free AI meeting notes in 32 languages with Proof-by-Quote verification. Hosted on Convex and powered by AssemblyAI, Firecrawl, and Sentry.",
   icons: {
     icon: "data:,",
   },

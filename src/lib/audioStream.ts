@@ -281,10 +281,10 @@ export class AssemblyStreamClient {
       this.sessionStarted = false;
       this.terminationResolve?.();
       this.terminationResolve = null;
-      if (!this.stopped && event.code !== 1000 && event.code !== 1005) {
+      if (!this.stopped && !this.stopping && event.code !== 1000 && event.code !== 1005) {
         const msg = closeCodeMessage(event.code, event.reason, this.lastError);
         options.onClose?.(event.code, msg);
-      } else if (!this.stopped) {
+      } else if (!this.stopped && !this.stopping) {
         options.onClose?.(event.code, event.reason);
       }
     };

@@ -126,6 +126,7 @@ export function NotesPane({
           "Jot down key takeaways, questions, or decisions...\n\n- Topics to follow up\n- Owners and deadlines"
         }
         rows={16}
+        maxLength={50_000}
         className="w-full resize-y rounded-xl border border-line bg-float p-5 text-[14px] leading-relaxed text-ink shadow-[var(--shadow-soft)] outline-none placeholder:text-muted/70 focus:border-accent/60"
       />
     </div>

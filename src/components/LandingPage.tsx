@@ -27,7 +27,7 @@ const PREVIEW_SEGMENTS = [
   {
     speaker: "Ray",
     time: "0:24",
-    text: "I tested live mic streaming on Chrome and Safari. Token minting via Convex takes under 250 milliseconds.",
+    text: "I tested live tab + mic streaming on Chrome and Edge. Token minting via Convex takes under 250 milliseconds.",
     color: "text-amber-700 dark:text-amber-300",
   },
   {

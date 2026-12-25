@@ -21,8 +21,7 @@ export function ensureSentry(
       if (Sentry.getClient()) return Sentry;
       Sentry.init({
         dsn,
-        environment:
-          typeof window !== "undefined" ? window.location.hostname : "browser",
+        environment: "production",
         dataCollection: {
           userInfo: false,
           cookies: false,
@@ -47,6 +46,7 @@ export function ensureSentry(
     })
     .catch(() => {
       initPromise = null;
+      cachedDsn = null;
       return null;
     });
 

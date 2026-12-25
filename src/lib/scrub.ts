@@ -7,10 +7,16 @@ export const MAX_ERROR_MESSAGE_CHARS = 300;
 export function scrubUrlForTelemetry(rawUrl: string): string {
   try {
     const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      const safePath = parsed.pathname
+        .replace(/\/meetings\/[^/]+/gi, "/meetings/[id]")
+        .replace(/\/[a-z0-9_-]{24,}/gi, "/[id]");
+      return `${parsed.protocol}//${safePath}`;
+    }
     // Drop query string & hash (temporary streaming tokens / meeting IDs live there).
     const safePath = parsed.pathname
       .replace(/\/meetings\/[^/]+/gi, "/meetings/[id]")
-      .replace(/\/[a-z0-9]{24,}/gi, "/[id]");
+      .replace(/\/[a-z0-9_-]{24,}/gi, "/[id]");
     return `${parsed.origin}${safePath}`;
   } catch {
     return (
@@ -26,14 +32,16 @@ export function scrubErrorMessage(message: string): string {
       /\[CONVEX\s+([A-Z]\([^)]+\))\]\s*\[Request ID:\s*([a-z0-9]+)\][\s\S]*/i,
       "[CONVEX $1] [Request ID: $2] server error",
     )
-    // Strip query params that may carry tokens, meeting IDs, or credentials.
+    // Strip query or fragment params (raw or URL-encoded) that may carry tokens or IDs.
     .replace(
-      /([?&](?:token|key|api_key|apikey|access_token|secret|password|signature|auth|meeting)=)[^&\s]+/gi,
+      /([?&#](?:token|key|api_key|apikey|access_token|secret|password|signature|auth|meeting|meetingId|storageId)=)[^&#\s]+/gi,
       "$1[redacted]",
     )
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
-    // Strip Firecrawl / OpenAI-like prefixes and long hex keys.
-    .replace(/\b(?:fc|sk)-[A-Za-z0-9_-]{12,}/g, "[redacted]")
+    // Strip JWTs, Sentry/GitHub/Firecrawl/OpenAI tokens, Convex deploy keys, and long hex keys.
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[redacted-jwt]")
+    .replace(/\b(?:prod|dev):[A-Za-z0-9_-]+\|[A-Za-z0-9_=+.-]+/g, "[redacted-key]")
+    .replace(/\b(?:fc|sk|sntrys|ghp|github_pat)[-_][A-Za-z0-9_-]{12,}/g, "[redacted]")
     .replace(/[a-f0-9]{32,}/gi, "[redacted]")
     // Strip email addresses.
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
@@ -82,6 +90,8 @@ export function scrubSentryEvent<T extends ScrubbableEvent>(event: T): T {
   delete next.contexts;
   delete next.tags;
   delete next.logentry;
+  delete (next as Record<string, unknown>).threads;
+  delete (next as Record<string, unknown>).spans;
 
   if (typeof next.message === "string") {
     next.message = scrubErrorMessage(next.message);
@@ -111,17 +121,24 @@ export function scrubSentryEvent<T extends ScrubbableEvent>(event: T): T {
         stacktrace: v.stacktrace?.frames
           ? {
               ...v.stacktrace,
-              frames: v.stacktrace.frames.map((frame) => ({
-                ...frame,
-                abs_path:
-                  typeof frame.abs_path === "string"
-                    ? scrubUrlForTelemetry(frame.abs_path)
-                    : frame.abs_path,
-                filename:
-                  typeof frame.filename === "string"
-                    ? scrubUrlForTelemetry(frame.filename)
-                    : frame.filename,
-              })),
+              frames: v.stacktrace.frames.map((frame) => {
+                const rest = { ...(frame as Record<string, unknown>) };
+                delete rest.vars;
+                delete rest.pre_context;
+                delete rest.context_line;
+                delete rest.post_context;
+                return {
+                  ...rest,
+                  abs_path:
+                    typeof frame.abs_path === "string"
+                      ? scrubUrlForTelemetry(frame.abs_path)
+                      : frame.abs_path,
+                  filename:
+                    typeof frame.filename === "string"
+                      ? scrubUrlForTelemetry(frame.filename)
+                      : frame.filename,
+                };
+              }),
             }
           : v.stacktrace,
       })),

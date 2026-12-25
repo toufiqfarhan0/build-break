@@ -58,14 +58,15 @@ export function SummaryPane({
   onGenerate: () => Promise<void>;
   onToggleActionItem: (itemId: string) => Promise<void>;
   onJumpToQuote?: (startMs: number, excerpt?: string) => void;
-  onCopyMarkdown: () => Promise<void>;
+  onCopyMarkdown: () => Promise<boolean>;
   onDownloadMarkdown: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [showDropped, setShowDropped] = useState(false);
 
   const handleCopy = async () => {
-    await onCopyMarkdown();
+    const ok = await onCopyMarkdown();
+    if (!ok) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -179,28 +180,35 @@ export function SummaryPane({
             </div>
 
             {verification.mode === "quote-checked" &&
-              verification.droppedCount > 0 && (
+              verification.droppedCount > 0 &&
+              (droppedClaims.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => setShowDropped((v) => !v)}
                   className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-medium text-danger hover:opacity-90"
                 >
                   <span>{verification.droppedCount} blocked by code</span>
-                  {droppedClaims.length > 0 &&
-                    (showDropped ? (
-                      <ChevronUp className="h-3 w-3" />
-                    ) : (
-                      <ChevronDown className="h-3 w-3" />
-                    ))}
+                  {showDropped ? (
+                    <ChevronUp className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
+                  )}
                 </button>
-              )}
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-medium text-danger">
+                  {verification.droppedCount} blocked by code
+                </span>
+              ))}
           </div>
 
           {/* Audit drawer showing exact claims blocked by deterministic code */}
           {showDropped && droppedClaims.length > 0 && (
             <div className="mt-3 space-y-2 border-t border-line/70 pt-2.5">
               <p className="text-[11px] font-medium text-muted">
-                Rejected before saving — these AI-proposed claims lacked a verbatim 4+ word quote:
+                Rejected before saving — these AI-proposed claims lacked a verbatim 4+ word quote
+                {verification.droppedCount > droppedClaims.length
+                  ? ` (showing first ${droppedClaims.length} of ${verification.droppedCount}):`
+                  : ":"}
               </p>
               {droppedClaims.map((dc, idx) => (
                 <div

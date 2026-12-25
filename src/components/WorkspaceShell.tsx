@@ -42,7 +42,15 @@ export function WorkspaceShell({
     Id<"meetings"> | undefined
   >(initialMeetingId);
   const [rawUrlMeetingId, setRawUrlMeetingId] = useState<string | null>(null);
-  const [urlChecked, setUrlChecked] = useState(Boolean(initialMeetingId));
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startingRef = useRef(false);
+
+  // Clean up any pending toast timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Resolve deep links (?meeting=<id> or legacy /meetings/<id>) safely for static hosting.
   useEffect(() => {
@@ -57,15 +65,12 @@ export function WorkspaceShell({
       } catch {
         setToastError("That meeting link is invalid or malformed.");
         window.history.replaceState(null, "", "/app/");
-        setUrlChecked(true);
         return;
       }
     }
     const candidate = fromQuery || fromPath;
     if (candidate) {
       setRawUrlMeetingId(candidate);
-    } else {
-      setUrlChecked(true);
     }
   }, [initialMeetingId]);
 
@@ -86,12 +91,17 @@ export function WorkspaceShell({
       window.history.replaceState(null, "", "/app/");
     }
     setRawUrlMeetingId(null);
-    setUrlChecked(true);
   }, [rawUrlMeetingId, normalizedUrlMeetingId]);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
-  void urlChecked;
+
+  // Auto-collapse sidebar on narrow mobile viewports so meeting content stays readable.
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [uploadState, setUploadState] = useState<{
     open: boolean;
@@ -109,7 +119,6 @@ export function WorkspaceShell({
   const streamRef = useRef<AssemblyStreamClient | null>(null);
   const pipRef = useRef<Window | null>(null);
   const stoppingRef = useRef(false);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
   const [pipSupported, setPipSupported] = useState(false);
   const [recording, setRecording] = useState<{
@@ -305,7 +314,8 @@ export function WorkspaceShell({
   );
 
   const handleStartRecording = async (config?: SessionConfig) => {
-    if (recording) return;
+    if (recording || startingRef.current) return;
+    startingRef.current = true;
     setToastError(null);
     setSessionModalOpen(false);
 
@@ -450,6 +460,8 @@ export function WorkspaceShell({
           ? err.message
           : "Could not start live recording. Check microphone permissions and ASSEMBLYAI_API_KEY.",
       );
+    } finally {
+      startingRef.current = false;
     }
   };
 
@@ -525,38 +537,60 @@ export function WorkspaceShell({
           label: "All meetings",
         };
 
+  const closeSidebarOnMobile = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  };
+
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-bg text-ink">
+    <div className="relative flex h-screen w-screen overflow-hidden bg-bg text-ink">
       {sidebarOpen && (
-        <Sidebar
-          folders={folders}
-          activeView={view}
-          selectedFolderId={selectedFolderId}
-          darkMode={darkMode}
-          onToggleDark={toggleDark}
-          onSelectMeetings={() => {
-            setSelectedFolderId(undefined);
-            setView("meetings");
-            syncHomeUrl();
-          }}
-          onSelectAsk={() => {
-            setFloatingAsk(null);
-            setView("ask");
-            syncHomeUrl();
-          }}
-          onSelectFolder={(id) => {
-            setSelectedFolderId(id);
-            setView("folder");
-            syncHomeUrl();
-          }}
-          onSelectTrash={() => {
-            setView("trash");
-            syncHomeUrl();
-          }}
-          onOpenSearch={() => setSearchOpen(true)}
-          onCreateFolder={handleCreateFolder}
-          onDeleteFolder={handleDeleteFolder}
-        />
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-30 bg-black/35 md:hidden"
+          />
+          <div className="fixed inset-y-0 left-0 z-40 flex h-full md:static md:z-auto">
+            <Sidebar
+              folders={folders}
+              activeView={view}
+              selectedFolderId={selectedFolderId}
+              darkMode={darkMode}
+              onToggleDark={toggleDark}
+              onSelectMeetings={() => {
+                setSelectedFolderId(undefined);
+                setView("meetings");
+                syncHomeUrl();
+                closeSidebarOnMobile();
+              }}
+              onSelectAsk={() => {
+                setFloatingAsk(null);
+                setView("ask");
+                syncHomeUrl();
+                closeSidebarOnMobile();
+              }}
+              onSelectFolder={(id) => {
+                setSelectedFolderId(id);
+                setView("folder");
+                syncHomeUrl();
+                closeSidebarOnMobile();
+              }}
+              onSelectTrash={() => {
+                setView("trash");
+                syncHomeUrl();
+                closeSidebarOnMobile();
+              }}
+              onOpenSearch={() => {
+                setSearchOpen(true);
+                closeSidebarOnMobile();
+              }}
+              onCreateFolder={handleCreateFolder}
+              onDeleteFolder={handleDeleteFolder}
+            />
+          </div>
+        </>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">

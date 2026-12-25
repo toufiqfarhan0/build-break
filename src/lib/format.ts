@@ -98,7 +98,7 @@ export function friendlyErrorMessage(
     .replace(/^\[CONVEX[^\]]*\]\s*/i, "")
     .replace(/^\[Request ID:[^\]]*\]\s*/i, "")
     .replace(/^Server Error\s*/i, "")
-    .replace(/^Uncaught Error:\s*/i, "");
+    .replace(/^Uncaught (?:Convex)?Error:\s*/i, "");
   const beforeStack = withoutPrefix.split(/\s+at\s+\S+\s+\(/)[0].trim();
   const clean = beforeStack.replace(/\s*Called by client\s*$/i, "").trim();
   if (clean.includes("does not have access to this LLM Gateway model")) {
@@ -113,12 +113,34 @@ export function buildMeetingMarkdown(input: {
   speakers: Speaker[];
   summary?: string;
   mine?: string;
-  decisions?: Array<{ text: string; quote: string; speakerLabel?: string }>;
-  verification?: { mode: string; verifiedCount: number; totalProposed: number; droppedCount: number };
-  actionItems?: Array<{ text: string; owner?: string; done: boolean; quote?: string; quoteVerified?: boolean }>;
+  decisions?: Array<{
+    text: string;
+    quote: string;
+    contextSnippet?: string;
+    negationRisk?: boolean;
+    speakerLabel?: string;
+  }>;
+  verification?: {
+    mode: string;
+    verifiedCount: number;
+    totalProposed: number;
+    droppedCount: number;
+    negationWarningCount?: number;
+  };
+  actionItems?: Array<{
+    text: string;
+    owner?: string;
+    done: boolean;
+    quote?: string;
+    quoteVerified?: boolean;
+    contextSnippet?: string;
+    negationRisk?: boolean;
+  }>;
   segments: Array<{ speakerId: string; startMs: number; text: string }>;
 }): string {
   const speakerMap = new Map(input.speakers.map((s) => [s.id, s.label]));
+  const negCount = input.verification?.negationWarningCount ?? 0;
+  const negSuffix = negCount > 0 ? `, ${negCount} negation check${negCount === 1 ? "" : "s"}` : "";
   const lines: string[] = [
     `# ${input.title}`,
     "",
@@ -128,7 +150,7 @@ export function buildMeetingMarkdown(input: {
       : []),
     ...(input.verification && input.verification.mode === "quote-checked"
       ? [
-          `**Verification:** Checked by code — ${input.verification.verifiedCount} of ${input.verification.totalProposed} claims backed by verbatim quotes (${input.verification.droppedCount} blocked)`,
+          `**Verification:** Checked by code — ${input.verification.verifiedCount} of ${input.verification.totalProposed} claims backed by verbatim quotes (${input.verification.droppedCount} blocked${negSuffix})`,
         ]
       : []),
     "",
@@ -142,7 +164,10 @@ export function buildMeetingMarkdown(input: {
     lines.push("## Verified decisions", "");
     for (const dec of input.decisions) {
       const who = dec.speakerLabel ? ` (${dec.speakerLabel})` : "";
-      lines.push(`- ${dec.text} — _"${dec.quote}"_${who}`);
+      const warn = dec.negationRisk ? " [check negation]" : "";
+      const displayQuote =
+        dec.negationRisk && dec.contextSnippet ? dec.contextSnippet : dec.quote;
+      lines.push(`- ${dec.text}${warn} — _"${displayQuote}"_${who}`);
     }
     lines.push("");
   }
@@ -153,7 +178,12 @@ export function buildMeetingMarkdown(input: {
       const box = item.done ? "x" : " ";
       const owner = item.owner ? ` _(${item.owner})_` : "";
       const tag = item.quoteVerified ? " [verified]" : "";
-      lines.push(`- [${box}] ${item.text}${owner}${tag}`);
+      const warn = item.negationRisk ? " [check negation]" : "";
+      const displayQuote =
+        item.negationRisk && item.contextSnippet
+          ? ` — _"${item.contextSnippet}"_`
+          : "";
+      lines.push(`- [${box}] ${item.text}${owner}${tag}${warn}${displayQuote}`);
     }
     lines.push("");
   }

@@ -158,7 +158,12 @@ export function MeetingView({
       setTitleDraft(meeting.title);
       return;
     }
-    await renameMeeting({ id: meetingId, title: trimmed });
+    try {
+      await renameMeeting({ id: meetingId, title: trimmed });
+    } catch (err) {
+      setTitleDraft(meeting.title);
+      setActionError(friendlyErrorMessage(err, "Could not rename meeting."));
+    }
   };
 
   const handleGenerateSummary = async () => {
@@ -198,11 +203,13 @@ export function MeetingView({
       segments,
     });
 
-  const handleCopyMarkdown = async () => {
+  const handleCopyMarkdown = async (): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(getMarkdown());
+      return true;
     } catch {
       setActionError("Clipboard copy failed — try Export instead.");
+      return false;
     }
   };
 
@@ -348,12 +355,12 @@ export function MeetingView({
       </div>
 
       {/* Imported Firecrawl pre-read context chip */}
-      {meeting.contextUrl && (
+      {meeting.contextUrl && /^https?:\/\//i.test(meeting.contextUrl) && (
         <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line bg-card/70 px-3 py-2 text-[12px]">
           <a
             href={meeting.contextUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="flex min-w-0 items-center gap-2 text-written hover:text-accent"
           >
             <Link2 className="h-3.5 w-3.5 shrink-0 text-accent" />
@@ -474,9 +481,10 @@ export function MeetingView({
             verification={note?.verification}
             summaryStatus={note?.summaryStatus ?? "idle"}
             summaryError={
-              note?.summaryError
+              actionError ??
+              (note?.summaryError
                 ? friendlyErrorMessage(note.summaryError)
-                : actionError ?? undefined
+                : undefined)
             }
             canSummarize={canSummarize}
             onGenerate={handleGenerateSummary}
