@@ -7,30 +7,40 @@ import {
   Copy,
   Download,
   Loader2,
+  Quote,
+  ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Square,
 } from "lucide-react";
-import type { ActionItem } from "@/lib/types";
+import type { ActionItem, Decision, VerificationReport } from "@/lib/types";
+import { formatTimestamp } from "@/lib/format";
 import { MarkdownBlock } from "./MarkdownBlock";
 
 export function SummaryPane({
   summary,
   actionItems,
+  decisions = [],
+  verification,
   summaryStatus,
   summaryError,
   canSummarize,
   onGenerate,
   onToggleActionItem,
+  onJumpToQuote,
   onCopyMarkdown,
   onDownloadMarkdown,
 }: {
   summary: string;
   actionItems: ActionItem[];
+  decisions?: Decision[];
+  verification?: VerificationReport;
   summaryStatus: "idle" | "generating" | "ready" | "error";
   summaryError?: string;
   canSummarize: boolean;
   onGenerate: () => Promise<void>;
   onToggleActionItem: (itemId: string) => Promise<void>;
+  onJumpToQuote?: (startMs: number, excerpt?: string) => void;
   onCopyMarkdown: () => Promise<void>;
   onDownloadMarkdown: () => void;
 }) {
@@ -47,10 +57,10 @@ export function SummaryPane({
       <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-card/50 px-6 py-16 text-center">
         <Loader2 className="mb-3 h-5 w-5 animate-spin text-accent" />
         <p className="text-sm font-medium text-ink">
-          Writing summary with AssemblyAI LLM Gateway...
+          Writing &amp; quote-checking summary with AssemblyAI...
         </p>
         <p className="mt-1 text-xs text-muted">
-          Combining your notes and speaker-labeled transcript.
+          Every action item and decision must match a verbatim quote from your meeting.
         </p>
       </div>
     );
@@ -64,8 +74,8 @@ export function SummaryPane({
         </div>
         <h3 className="text-sm font-semibold text-ink">No summary yet</h3>
         <p className="mt-1 max-w-sm text-xs text-muted">
-          Generate a structured meeting summary and action-item checklist using
-          AssemblyAI LLM Gateway.
+          Generate a structured recap where every decision and action item is
+          verified word-for-word against your transcript.
         </p>
         {summaryError && (
           <p className="mt-3 rounded-lg bg-danger-soft px-3 py-1.5 text-xs text-danger">
@@ -75,17 +85,18 @@ export function SummaryPane({
         <button
           onClick={() => void onGenerate()}
           disabled={!canSummarize}
-          className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-medium text-primary-ink hover:opacity-90 disabled:opacity-45"
+          className="mt-4 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-medium text-primary-ink hover:opacity-90 disabled:opacity-45"
         >
           <Sparkles className="h-3.5 w-3.5" />
-          Generate summary
+          Generate verified summary
         </button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-5 pb-16">
+      {/* Header + actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11.5px] text-muted">
           Generated via AssemblyAI LLM Gateway
@@ -119,6 +130,33 @@ export function SummaryPane({
         </div>
       </div>
 
+      {/* Proof-by-Quote verification receipt */}
+      {verification && (
+        <div
+          className={`flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[12px] ${
+            verification.mode === "quote-checked"
+              ? "border-accent/30 bg-accent-soft/70 text-ink"
+              : "border-line bg-card/70 text-written"
+          }`}
+        >
+          {verification.mode === "quote-checked" ? (
+            <ShieldCheck className="h-4 w-4 shrink-0 text-accent" />
+          ) : (
+            <ShieldAlert className="h-4 w-4 shrink-0 text-muted" />
+          )}
+          <span className="font-medium">
+            {verification.mode === "quote-checked"
+              ? `Checked by code · ${verification.verifiedCount} of ${verification.totalProposed} claims backed by verbatim quotes`
+              : "Checklist fallback · quotes were not attached to this run"}
+          </span>
+          {verification.mode === "quote-checked" && verification.droppedCount > 0 && (
+            <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger">
+              {verification.droppedCount} unverified dropped
+            </span>
+          )}
+        </div>
+      )}
+
       {summaryError && (
         <p className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
           {summaryError}
@@ -129,37 +167,117 @@ export function SummaryPane({
         <MarkdownBlock content={summary} />
       </div>
 
+      {/* Verified Decisions */}
+      {decisions.length > 0 && (
+        <div className="rounded-xl border border-line bg-float p-5 shadow-[var(--shadow-soft)]">
+          <h3 className="mb-3 flex items-center gap-2 text-[13px] font-semibold text-ink">
+            <ShieldCheck className="h-4 w-4 text-accent" />
+            Verified decisions ({decisions.length})
+          </h3>
+          <ul className="space-y-3">
+            {decisions.map((dec) => (
+              <li
+                key={dec.id}
+                className="rounded-lg border border-line/80 bg-bg/60 px-3.5 py-2.5"
+              >
+                <p className="text-[13.5px] font-medium leading-snug text-ink">
+                  {dec.text}
+                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
+                  <span className="inline-flex items-start gap-1 text-written italic">
+                    <Quote className="mt-0.5 h-3 w-3 shrink-0 text-accent" />
+                    <span>&ldquo;{dec.quote}&rdquo;</span>
+                  </span>
+                  {dec.startMs !== undefined && onJumpToQuote ? (
+                    <button
+                      onClick={() => onJumpToQuote(dec.startMs!, dec.quote)}
+                      className="citation-link inline-flex cursor-pointer items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-accent hover:opacity-85"
+                    >
+                      {dec.speakerLabel ? `${dec.speakerLabel} · ` : ""}
+                      {formatTimestamp(dec.startMs)}
+                    </button>
+                  ) : (
+                    <span className="rounded bg-card px-1.5 py-0.5 text-[10.5px] font-medium text-muted">
+                      From {dec.source}
+                    </span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Action items checklist */}
       {actionItems.length > 0 && (
         <div className="rounded-xl border border-line bg-float p-5 shadow-[var(--shadow-soft)]">
           <h3 className="mb-3 text-[13px] font-semibold text-ink">
             Next steps ({actionItems.filter((a) => a.done).length}/
             {actionItems.length})
           </h3>
-          <ul className="space-y-2">
+          <ul className="space-y-2.5">
             {actionItems.map((item) => (
-              <li key={item.id}>
-                <button
-                  onClick={() => void onToggleActionItem(item.id)}
-                  className="flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--row-hover)]"
-                >
-                  {item.done ? (
-                    <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  ) : (
-                    <Square className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
-                  )}
-                  <span
-                    className={`flex-1 text-[13.5px] leading-snug ${
-                      item.done ? "text-muted line-through" : "text-ink"
-                    }`}
+              <li
+                key={item.id}
+                className="rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--row-hover)]"
+              >
+                <div className="flex items-start gap-2.5">
+                  <button
+                    onClick={() => void onToggleActionItem(item.id)}
+                    aria-label={item.done ? "Mark incomplete" : "Mark complete"}
+                    className="mt-0.5 shrink-0 cursor-pointer"
                   >
-                    {item.text}
-                  </span>
-                  {item.owner && (
-                    <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-[11px] font-medium text-muted">
-                      {item.owner}
-                    </span>
-                  )}
-                </button>
+                    {item.done ? (
+                      <CheckSquare className="h-4 w-4 text-accent" />
+                    ) : (
+                      <Square className="h-4 w-4 text-muted" />
+                    )}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        onClick={() => void onToggleActionItem(item.id)}
+                        className={`cursor-pointer text-[13.5px] leading-snug ${
+                          item.done ? "text-muted line-through" : "text-ink"
+                        }`}
+                      >
+                        {item.text}
+                      </span>
+                      {item.owner && (
+                        <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-[11px] font-medium text-muted">
+                          {item.owner}
+                        </span>
+                      )}
+                      {item.quoteVerified && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-medium text-accent">
+                          <ShieldCheck className="h-3 w-3" />
+                          Verified
+                        </span>
+                      )}
+                    </div>
+
+                    {item.quote && (
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
+                        <span className="italic">&ldquo;{item.quote}&rdquo;</span>
+                        {item.startMs !== undefined && onJumpToQuote ? (
+                          <button
+                            onClick={() =>
+                              onJumpToQuote(item.startMs!, item.quote)
+                            }
+                            className="citation-link inline-flex cursor-pointer items-center rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-accent hover:opacity-85"
+                          >
+                            {item.speakerLabel ? `${item.speakerLabel} · ` : ""}
+                            {formatTimestamp(item.startMs)}
+                          </button>
+                        ) : item.source ? (
+                          <span className="rounded bg-card px-1.5 py-0.5 text-[10.5px] text-muted">
+                            From {item.source}
+                          </span>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </li>
             ))}
           </ul>
