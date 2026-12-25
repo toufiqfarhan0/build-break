@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { AlertCircle } from "lucide-react";
+import { reportClientError } from "@/lib/sentry";
 
 export default function AppError({
   error,
@@ -11,8 +12,7 @@ export default function AppError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Error is rendered directly below; no secrets logged.
-    void error;
+    void reportClientError(error);
   }, [error]);
 
   return (
@@ -35,7 +35,7 @@ export default function AppError({
             Try again
           </button>
           <a
-            href="/app"
+            href="/app/"
             className="inline-flex h-8 items-center rounded-lg border border-line px-3 text-[13px] font-medium text-ink hover:bg-card"
           >
             Back to Meetings
