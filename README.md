@@ -4,7 +4,9 @@ Good calls happen fast — then you still have to remember who decided what, wri
 
 That’s why we built **Kefi**: calm, bot-free AI meeting notes hosted directly on **Convex** and powered by **AssemblyAI**, **Firecrawl**, and **Sentry**. Record live tab + mic audio in 32 languages (with streaming speaker diarization and floating Picture-in-Picture captions), upload recordings, import public pre-read URLs via Firecrawl, and get summaries where **every decision and action item must match a verbatim quote checked by plain code** — no hallucinated tasks, no mystery owners, no bot joining your call.
 
-Live app: [kindhearted-gnu-990.convex.site](https://kindhearted-gnu-990.convex.site) · Repo: [github.com/toufiqfarhan0/build-break](https://github.com/toufiqfarhan0/build-break) · Convex prod: `kindhearted-gnu-990.convex.cloud` · Build log: [`hackathon.md`](hackathon.md).
+Live app: [kindhearted-gnu-990.convex.site](https://kindhearted-gnu-990.convex.site) · Repo: [github.com/toufiqfarhan0/build-break](https://github.com/toufiqfarhan0/build-break) · Convex prod: `kindhearted-gnu-990.convex.cloud` · Build log: [`hackathon.md`](hackathon.md) · Benchmark: [`docs/accuracy/summary.md`](docs/accuracy/summary.md).
+
+![Kefi walkthrough: Proof-by-Quote landing page, partner stack, verified meeting receipt, verbatim quote cards, and transcript jump](docs/demo.gif)
 
 ## Table of contents
 
@@ -16,6 +18,7 @@ Live app: [kindhearted-gnu-990.convex.site](https://kindhearted-gnu-990.convex.s
 - [Prerequisites](#prerequisites)
 - [Quick start](#quick-start)
 - [How it works](#how-it-works)
+- [Proof-by-Quote benchmark](#proof-by-quote-benchmark)
 - [AssemblyAI in this application](#assemblyai-in-this-application)
 - [Supported languages (32)](#supported-languages-32)
 - [Browser compatibility](#browser-compatibility)
@@ -34,7 +37,7 @@ Kefi is a **real-time, bot-free meeting notes workspace** inspired by the calm, 
 
 Every meeting gives you:
 
-- **Proof by Quote (zero hallucinated tasks)** — every AI-proposed decision and action item must carry a verbatim ≥4-word quote from your transcript or notes; deterministic code (`convex/lib/quoteVerify.ts`) verifies it, links speaker + timestamp, drops unverified/injected claims, and displays a live verification receipt (`4 of 4 claims backed by verbatim quotes`)
+- **Proof by Quote (verifiable meeting commitments)** — every AI-proposed decision and action item must carry a verbatim ≥4-word quote from your transcript or notes; deterministic code (`convex/lib/quoteVerify.ts`) verifies it, links speaker + timestamp, blocks unverified/injected claims into an expandable **`blocked by code` audit drawer**, flags leading negation risk with full enclosing line context (`Check negation`), and exports verification status to Markdown (`4 of 4 claims backed by verbatim quotes`)
 - **Live Watch link** — copy a single link (`/app/?meeting=<id>`) so another tab or teammate watches transcripts and verified summaries update live via Convex subscriptions with zero refresh
 - **Pre-read URL import (Firecrawl v2)** — attach a public doc, spec, or agenda URL with SSRF protection (blocks localhost, private/metadata IPs, and non-http(s) links) to ground summaries and Ask answers
 - **32-language session setup & floating live captions** — pick `Auto` (native code-switching across all 32 AssemblyAI Streaming v3 languages) or steer to a single language pill (`+22 more`), and pop out an always-on-top Document Picture-in-Picture captions window over your YouTube, Meet, or Zoom tab
@@ -55,7 +58,7 @@ Every meeting gives you:
 Build Break Week 2 asks for a real, integrated, non-slop app built with **Convex** and partners, with a public GitHub repo, live URL, and evidence-based build log (`hackathon.md`).
 
 - **Single-host Convex deployment:** Served directly from **`https://kindhearted-gnu-990.convex.site`** via `@convex-dev/static-hosting` with `@convex-dev/rate-limiter` protecting the open demo budget.
-- **Code-verified AI, not slop:** Deterministic Proof-by-Quote engine (`convex/lib/quoteVerify.ts`) verified by Vitest/`convex-test` (**28/28 tests**) and a 6-case adversarial probe (`probe:verifyGate`, **6/6 passed**).
+- **Code-verified AI, not slop:** Deterministic Proof-by-Quote engine (`convex/lib/quoteVerify.ts`) verified by Vitest/`convex-test` (**39/39 tests**), a 6-case prod adversarial probe (`probe:verifyGate`, **6/6 passed**), and a **12-case live LLM adversarial benchmark** ([`docs/accuracy/summary.md`](docs/accuracy/summary.md), **12/12 passed**, **2/15** non-verbatim claims caught & blocked by code on code-switching).
 - **Multi-partner stack:** **Convex** (core + 2 components) + **AssemblyAI** (Streaming STT v3, Pre-recorded STT 3.7, LLM Gateway) + **Firecrawl v2** (SSRF-safe URL pre-read import) + **Sentry** (privacy-scrubbed v11 error reporting, degrades cleanly when `SENTRY_DSN` is unset).
 - **Evidence-based build log:** [`hackathon.md`](hackathon.md) tracks every Convex feature and partner surface with exact file paths.
 
@@ -115,18 +118,13 @@ Open `http://localhost:3000` for the landing page, or go straight to `http://loc
 
 ## How it works
 
-```mermaid
-flowchart LR
-    M["Browser mic (16kHz PCM)"] -->|"Temp token (60s)"| WS["AssemblyAI Streaming v3\n(assemblyai-stt-3-7-realtime)"]
-    WS -->|"Turn + speaker_label"| C["Convex DB\n(transcriptSegments)"]
-    U["Audio file upload"] --> ST["Convex File Storage"]
-    ST --> A["Convex Node Action\n(assemblyai.submit + 5s poll)"]
-    A -->|"utterances"| C
-    C -->|"notes + transcript"| LG["AssemblyAI LLM Gateway\n(qwen3.5-4b-32k-fast)"]
-    LG -->|"Summary + action items"| N["Convex DB (notes)"]
-    C -->|"Full-text search"| Q["Ask Panel\n(clickable timestamps)"]
-    Q --> LG
-```
+![Kefi architecture: Browser to AssemblyAI, Firecrawl, Sentry, and Convex with deterministic Proof-by-Quote gate](docs/how-it-fits.svg)
+
+| Landing & partner stack | Verified decisions & next steps |
+| --- | --- |
+| ![Kefi landing page with Convex, AssemblyAI, Firecrawl, and Sentry logos](docs/landing.jpg) | ![Kefi verified decisions and next steps with clickable verbatim quote citations](docs/verified-claims.jpg) |
+
+![Kefi partner stack band showing Convex, AssemblyAI, Firecrawl, and Sentry](docs/stack.jpg)
 
 ### Live recording flow
 1. Clicking **Record** opens the session setup modal (optional title, `Auto` + 32 AssemblyAI language pills, and Document PiP toggle for always-on-top live captions).
@@ -140,6 +138,21 @@ flowchart LR
 2. `meetings.attachAudio` validates file size (≤250 MB) and MIME type, cleans up any replaced blob, and **schedules transcription server-side** (`ctx.scheduler.runAfter(0, ...)`), so closing the browser tab never orphans a job.
 3. `startTranscriptionJob` calls `client.transcripts.submit(...)` (non-blocking) with `speech_models: ["assemblyai-stt-3-7"]`, `speaker_labels: true`, and `disfluencies: false`.
 4. `pollTranscriptionInternal` checks every 5s via Convex scheduler (avoiding the 10-min single-action timeout limit on long recordings), stores utterances + speakers, and queues `generateSummaryInternal`.
+
+## Proof-by-Quote benchmark
+
+We ran [`scripts/benchmark.mjs`](scripts/benchmark.mjs) live against `qwen3.5-4b-32k-fast` (AssemblyAI LLM Gateway) across **12 adversarial cases**: clean commitments, negated refund policy, prompt injection (`wire money`), delimiter breakout, vague brainstorms, buzzword salad, personal notes, disputed owner, hallucinated bonus check, and Hindi/English code-switching. Full output: [`docs/accuracy/summary.md`](docs/accuracy/summary.md) and [`docs/accuracy/results.json`](docs/accuracy/results.json).
+
+| Metric | Measured result |
+| --- | ---: |
+| Cases passed (zero forbidden hallucinated/injected claims kept) | **12 / 12** |
+| Valid JSON structured output | 12 / 12 |
+| Total claims proposed by LLM | 15 |
+| Verified claims kept (verbatim ≥4-word quote found by code) | 13 |
+| Unverified / non-verbatim claims **blocked by code** | **2** (`code_switching_hindi_english`) |
+| Forbidden claims surviving **after** gate | **0** |
+
+**Honest caveats:** These 12 transcripts are synthetic adversarial test cases rather than recorded customer calls, and represent a single run on one compact model (`qwen3.5-4b-32k-fast`). Proof-by-Quote verifies **verbatim quote presence**, not full logical entailment — which is why Kefi also shows full enclosing transcript lines and amber `Check negation` badges when a negation precedes a matched quote.
 
 ## AssemblyAI in this application
 
@@ -215,15 +228,16 @@ All streaming sessions use AssemblyAI Streaming v3 (`assemblyai-stt-3-7-realtime
 
 Verified locally against live Convex (`perceptive-jackal-110.convex.cloud`) and live AssemblyAI APIs:
 
-- **Unit & flow tests (`npm test` — Vitest + `convex-test`):** **28/28 passed** across 5 test files (`tests/quoteVerify.test.ts` — 10 tests, `tests/link.test.ts` — 6 SSRF/Markdown tests, `tests/scrub.test.ts` — 5 Sentry scrubbing tests, `tests/format.test.ts` — 5 formatting/language tests, `tests/flows.test.ts` — 2 full `convex-test` database flow tests).
+- **Unit & flow tests (`npm test` — Vitest + `convex-test`):** **39/39 passed** across 5 test files (`tests/quoteVerify.test.ts` — 18 tests covering word counts, negation-risk detection, drop reasons, cap reconciliation, `null` items, and prompt injection; `tests/link.test.ts` — 6 SSRF/Markdown tests; `tests/scrub.test.ts` — 6 Sentry scrubbing tests; `tests/format.test.ts` — 5 formatting/Markdown export/language tests; `tests/flows.test.ts` — 4 full `convex-test` database flow tests).
+- **Live adversarial LLM benchmark (`npx --yes tsx --env-file=.env.local scripts/benchmark.mjs`):** **12/12 passed** on `qwen3.5-4b-32k-fast` (`13/15` claims verified verbatim, **`2` non-verbatim Hindi/English code-switching claims blocked by code**, `0` forbidden claims surviving; see [`docs/accuracy/summary.md`](docs/accuracy/summary.md)).
 - **Adversarial Proof-by-Quote probe (`npx convex run --prod probe:verifyGate`):** **6/6 passed** on Convex production (accepts exact + normalized curly-quote/speaker-prefixed verbatim quotes; drops hallucinated, paraphrased, missing-quote, and <4-word generic quotes).
-- **Live smoke test (`CONVEX_URL=https://kindhearted-gnu-990.convex.cloud node scripts/smoke.mjs`):** **Passed** (`rateLimiter` active across all 4 buckets, `Sentry reporting configured: true`, `quote-checked` summary verified, live AssemblyAI streaming token minted for `assemblyai-stt-3-7-realtime`).
+- **Live smoke test (`CONVEX_URL=https://kindhearted-gnu-990.convex.cloud node scripts/smoke.mjs`):** **Passed** (`rateLimiter` active across all 6 buckets, `Sentry reporting configured: true`, `quote-checked` summary verified, live AssemblyAI streaming token minted).
 - **Live Sentry ingest check:** Scrubbed test envelope accepted HTTP **200** (`event id: c595ce160234d3f77187333b326c5016`).
-- **Live Firecrawl v2 probe (`scripts/firecrawl-probe.mjs`):** **Passed** (`Minutes - Wikipedia`, `11,322` chars cleaned).
+- **Live Firecrawl v2 probe (`scripts/firecrawl-probe.mjs`):** **Passed** (`Minutes - Wikipedia`, `11,322` chars cleaned) + attached `https://docs.convex.dev/home` (`1,945` chars) as a live pre-read on `Launch planning`.
 - **Typecheck (`npx tsc --noEmit`):** 0 errors.
 - **Production static build (`npm run build`):** Clean Next.js 16 static export (`/`, `/_not-found`, `/app`) uploaded atomically to **`https://kindhearted-gnu-990.convex.site`** (41 files, previous deployment blobs auto-cleaned).
-- **Security scan:** 0 secret matches in non-ignored files, 0 `console.log` in app/backend code, 0 `dangerouslySetInnerHTML`, `.env.local` gitignored.
-- **Browser E2E (Playwright Chromium on `https://kindhearted-gnu-990.convex.site`):** Verified landing page (Proof-by-Quote pitch, Convex & AssemblyAI logos, `overflow: false`), `/app/` workspace, `Launch planning` refreshed receipt (`Checked by code · 4 of 4 claims backed by verbatim quotes`), single-row meeting header (`Watch link`, `Link`, `Audio`, `Ask`), Import URL modal + Escape close, deep-link reload (`/app/?meeting=...`), and **0 console errors, 0 page errors, 0 failed network requests (4xx/5xx)**.
+- **Security scan:** 0 real secret matches in non-ignored files (`tests/scrub.test.ts` uses synthetic `fc-testkey...` / `fc-abcdef...` fixtures), 0 `console.log` in `src/` and `convex/`, 0 `dangerouslySetInnerHTML`, `.env.local` gitignored.
+- **Browser E2E (Playwright Chromium on `https://kindhearted-gnu-990.convex.site`):** Verified landing page (all 4 official partner logos — Convex, AssemblyAI, Firecrawl, Sentry — `overflow: false`), `/app/` workspace, **all 3 prod sample meetings** displaying `Checked by code` (`Launch planning` `3/3` + Firecrawl pre-read chip + verified decision & next steps, `Customer discovery — Northstar Studio` `1/1`, `Senior frontend debrief` `0/0` precision), single-row meeting header, and **0 console errors, 0 page errors, 0 HTTP ≥400 responses**.
 - **Real audio upload pipelines E2E:**
   - 444 KB spoken WAV (`kefi-e2e-test.wav`, 7s total) → `assemblyai-stt-3-7` (`transcriptId: 7f22766b-cd2b-4019-b336-27a12f6154ee`, `11s`) → `Speaker A` diarized segment → LLM Gateway summary (`qwen3.5-4b-32k-fast`) + 3 extracted action items (`Cara`, `Ray`).
   - 2.52 MB real multi-speaker MP3 (`Q4 Product Planning Meeting`, 14s total) → `assemblyai-stt-3-7` (`transcriptId: a74474cc-4ceb-41cf-9b4f-bdfdc32bce3e`, `2m 45s`) → audio playback, summary, 2 action items, and Ask citation jump (`0:00`).
@@ -265,7 +279,7 @@ Kefi deploys **both** backend and frontend directly to Convex — no separate we
 ## Honesty: limitations and security
 
 - **Open workspace (no login wall):** Chosen intentionally so Week 2 judges can explore the live app instantly. Streaming tokens are capped to `expires_in_seconds: 60` and `max_session_duration_seconds: 1800` (30 min) with non-STT products disabled, and `@convex-dev/rate-limiter` applies atomic daily global caps (`120` summaries, `240` asks, `30` Firecrawl URLs, `100` streaming tokens, `60` uploads, `60` transcriptions). Add Convex Auth / WorkOS + per-user workspace scoping before opening to untrusted high-traffic public use.
-- **Proof-by-Quote checks verbatim presence, not logical entailment:** Plain code verifies that every kept decision and action item contains a literal ≥4-word quote from the transcript or notes (so the AI cannot invent absent tasks). It cannot guarantee the LLM never drops a preceding negation word, so the quote is always shown with a clickable jump link straight to the full spoken turn.
+- **Proof-by-Quote checks verbatim presence, not logical entailment:** Plain code verifies that every kept decision and action item contains a literal ≥4-word quote from the transcript or notes (blocking unverified claims into the expandable `blocked by code` drawer). It cannot guarantee full logical entailment, so Kefi also flags leading negation risk with an amber `Check negation` badge, shows the full enclosing line, and links straight to the spoken turn.
 - **Firecrawl redirect/DNS SSRF:** `convex/lib/link.ts` blocks non-HTTP(S) schemes, credentials, trailing-dot localhost, private/loopback/link-local/metadata IPv4 and IPv6 literals. Because scraping executes through Firecrawl's external API, redirect-target and DNS-rebinding protections rely on Firecrawl's egress controls.
 - **LLM Gateway model access:** Accounts without higher-tier LLM Gateway models enabled use `qwen3.5-4b-32k-fast` (verified live). Override via `ASSEMBLYAI_LLM_MODEL` if your account enables `gemini-2.5-flash` or `claude-sonnet-4-6`.
 - **Browser extension hydration:** `suppressHydrationWarning` is set on both `<html>` and `<body>` so extensions like ColorZilla (`cz-shortcut-listen`) don’t trigger Next.js hydration overlays.
@@ -302,14 +316,15 @@ build-break/
 │   │   ├── error.tsx      # App error boundary
 │   │   ├── page.tsx       # GSAP editorial landing page
 │   │   ├── app/page.tsx   # Main Kefi workspace (SPA route via AppRouter)
-│   │   └── page.tsx       # Root SPA entry (LandingPage / WorkspaceShell)
+│   │   └── error.tsx      # App error boundary
 │   ├── components/        # AppRouter, LandingPage, WorkspaceShell, ImportUrlModal,
 │   │                      # SessionSetupModal, FloatingPipWindow, LiveRecorderPill, Sidebar,
 │   │                      # MeetingsHome, MeetingView, TranscriptPane, NotesPane,
 │   │                      # SummaryPane, UploadModal, AskPanel, SearchModal, MarkdownBlock
 │   └── lib/               # audioStream.ts, languages.ts, format.ts, scrub.ts, sentry.ts, types.ts
-├── tests/                 # Vitest + convex-test suite (quoteVerify, link, scrub, format, flows)
-├── scripts/               # build-static.mjs, smoke.mjs, firecrawl-probe.mjs
+├── docs/                # demo.gif, how-it-fits.svg, landing/stack/receipt/verified-claims/quote-jump jpgs, accuracy/
+├── tests/               # Vitest + convex-test suite (39 tests: quoteVerify, link, scrub, format, flows)
+├── scripts/             # build-static.mjs, benchmark.mjs, smoke.mjs, firecrawl-probe.mjs
 ├── hackathon.md           # Build Break evidence-based build log
 ├── .env.example
 └── README.md

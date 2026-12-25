@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 490" width="1120" height="490" role="img" aria-label="Kefi architecture: Browser to AssemblyAI, Firecrawl, Sentry, and Convex with Proof-by-Quote verification gate">
+  <defs>
+    <style>
+      .title { font: 700 20px 'Inter', system-ui, -apple-system, sans-serif; fill: #151716; }
+      .sub { font: 400 13px 'Inter', system-ui, -apple-system, sans-serif; fill: #58605C; }
+      .lbl { font: 600 13px 'Inter', system-ui, -apple-system, sans-serif; fill: #151716; }
+      .lbl-light { font: 600 13px 'Inter', system-ui, -apple-system, sans-serif; fill: #F9F9F8; }
+      .tiny { font: 500 11px 'JetBrains Mono', ui-monospace, monospace; fill: #58605C; }
+      .tiny-pine { font: 600 11px 'JetBrains Mono', ui-monospace, monospace; fill: #0E5A4C; }
+      .tiny-light { font: 500 11px 'JetBrains Mono', ui-monospace, monospace; fill: #C8EDE5; }
+      .tiny-amber { font: 600 11px 'JetBrains Mono', ui-monospace, monospace; fill: #92400E; }
+      .tiny-red { font: 600 11px 'JetBrains Mono', ui-monospace, monospace; fill: #991B1B; }
+      .edge { fill: none; stroke: #8F9994; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      .edge-pine { fill: none; stroke: #0E5A4C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .edge-dash { fill: none; stroke: #8F9994; stroke-width: 1.5; stroke-dasharray: 5 5; stroke-linecap: round; }
+      .elbl { font: 500 10.5px 'JetBrains Mono', ui-monospace, monospace; fill: #464E4A; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#8F9994"/>
+    </marker>
+    <marker id="arr-pine" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0E5A4C"/>
+    </marker>
+    <filter id="card" x="-4%" y="-6%" width="108%" height="118%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#151716" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1120" height="490" rx="18" fill="#F6F6F3" stroke="#E2E5E1" stroke-width="1"/>
+
+  <!-- Header -->
+  <text x="40" y="42" class="title">How Kefi fits together</text>
+  <text x="40" y="64" class="sub">Single-host Convex deployment with deterministic Proof-by-Quote verification between the LLM and your database.</text>
+
+  <!-- Column labels -->
+  <text x="40" y="102" class="tiny">1 · CLIENT (STATIC EXPORT)</text>
+  <text x="348" y="102" class="tiny">2 · PARTNER SERVICES</text>
+  <text x="692" y="102" class="tiny">3 · CONVEX BACKEND &amp; GATE</text>
+
+  <!-- Convex backend boundary -->
+  <rect x="684" y="114" width="400" height="336" rx="16" fill="#EFF3F1" stroke="#C6D4CE" stroke-width="1.5"/>
+  <text x="704" y="138" class="tiny-pine">CONVEX CLOUD · kindhearted-gnu-990</text>
+
+  <!-- Card 1: Browser -->
+  <g filter="url(#card)">
+    <rect x="40" y="128" width="234" height="176" rx="14" fill="#FFFFFF" stroke="#D9DDD9" stroke-width="1.25"/>
+  </g>
+  <text x="58" y="156" class="lbl">Browser workspace</text>
+  <text x="58" y="175" class="tiny">kindhearted-gnu-990.convex.site</text>
+  <line x1="58" y1="188" x2="256" y2="188" stroke="#ECEEEB" stroke-width="1"/>
+  <text x="58" y="209" class="sub">• Tab + Mic capture (16 kHz PCM)</text>
+  <text x="58" y="230" class="sub">• 32 languages + Document PiP</text>
+  <text x="58" y="251" class="sub">• Audio upload (≤250 MB)</text>
+  <text x="58" y="272" class="sub">• Live Watch link (/app/?meeting=)</text>
+  <text x="58" y="293" class="sub">• Markdown notes &amp; Ask Q&amp;A</text>
+
+  <!-- Card 2: Sentry (optional scrubbed client) -->
+  <g filter="url(#card)">
+    <rect x="40" y="344" width="234" height="86" rx="14" fill="#FFFFFF" stroke="#D9DDD9" stroke-width="1.25"/>
+  </g>
+  <text x="58" y="372" class="lbl">Sentry v11 (lazy)</text>
+  <text x="58" y="391" class="tiny">@sentry/react · scrub.ts</text>
+  <text x="58" y="413" class="sub">No cookies, IDs, or raw errors</text>
+
+  <!-- Card 3: AssemblyAI Streaming -->
+  <g filter="url(#card)">
+    <rect x="348" y="128" width="268" height="74" rx="14" fill="#FFFFFF" stroke="#D9DDD9" stroke-width="1.25"/>
+  </g>
+  <text x="366" y="155" class="lbl">AssemblyAI Streaming v3</text>
+  <text x="366" y="174" class="tiny">assemblyai-stt-3-7-realtime</text>
+  <text x="366" y="191" class="sub">60s scoped token · speaker labels</text>
+
+  <!-- Card 4: AssemblyAI STT + LLM Gateway -->
+  <g filter="url(#card)">
+    <rect x="348" y="220" width="268" height="96" rx="14" fill="#FFFFFF" stroke="#D9DDD9" stroke-width="1.25"/>
+  </g>
+  <text x="366" y="247" class="lbl">AssemblyAI STT + LLM Gateway</text>
+  <text x="366" y="266" class="tiny">assemblyai-stt-3-7</text>
+  <text x="366" y="283" class="tiny">qwen3.5-4b-32k-fast</text>
+  <text x="366" y="302" class="sub">Async upload job · candidate claims</text>
+
+  <!-- Card 5: Firecrawl v2 -->
+  <g filter="url(#card)">
+    <rect x="348" y="336" width="268" height="94" rx="14" fill="#FFFFFF" stroke="#D9DDD9" stroke-width="1.25"/>
+  </g>
+  <text x="366" y="363" class="lbl">Firecrawl v2 pre-read</text>
+  <text x="366" y="382" class="tiny">POST /v2/scrape · link.ts SSRF guard</text>
+  <text x="366" y="402" class="sub">Public docs, specs &amp; agendas</text>
+  <text x="366" y="419" class="tiny">onlyMainContent: true · 30/day</text>
+
+  <!-- Inside Convex: Proof-by-Quote Gate (HERO NODE) -->
+  <g filter="url(#card)">
+    <rect x="706" y="156" width="356" height="122" rx="14" fill="#0E5A4C" stroke="#094237" stroke-width="1.5"/>
+  </g>
+  <text x="726" y="184" class="lbl-light">Proof-by-Quote deterministic gate</text>
+  <text x="726" y="203" class="tiny-light">convex/lib/quoteVerify.ts · plain code</text>
+  <line x1="726" y1="216" x2="1042" y2="216" stroke="#1E7363" stroke-width="1"/>
+  <text x="726" y="237" class="tiny-light">✓ verbatim ≥4-word quote → KEEP + link</text>
+  <text x="726" y="255" class="tiny-light">✕ paraphrased / missing  → BLOCK + audit</text>
+  <text x="726" y="271" class="tiny-light">! leading negation       → WARN + line</text>
+
+  <!-- Inside Convex: DB + Storage + Scheduler -->
+  <g filter="url(#card)">
+    <rect x="706" y="294" width="172" height="72" rx="12" fill="#FFFFFF" stroke="#C6D4CE" stroke-width="1.25"/>
+  </g>
+  <text x="722" y="319" class="lbl">Realtime DB + FTS</text>
+  <text x="722" y="338" class="tiny">5 tables · 3 search</text>
+  <text x="722" y="354" class="tiny">indexes · live sync</text>
+
+  <g filter="url(#card)">
+    <rect x="890" y="294" width="172" height="72" rx="12" fill="#FFFFFF" stroke="#C6D4CE" stroke-width="1.25"/>
+  </g>
+  <text x="906" y="319" class="lbl">Storage + Scheduler</text>
+  <text x="906" y="338" class="tiny">Audio blobs (≤250MB)</text>
+  <text x="906" y="354" class="tiny">5s STT poll · actions</text>
+
+  <!-- Inside Convex: Components bar -->
+  <rect x="706" y="382" width="172" height="48" rx="10" fill="#FFFFFF" stroke="#C6D4CE" stroke-width="1.25"/>
+  <text x="720" y="403" class="tiny-pine">@convex-dev/</text>
+  <text x="720" y="419" class="tiny">static-hosting</text>
+
+  <rect x="890" y="382" width="172" height="48" rx="10" fill="#FFFFFF" stroke="#C6D4CE" stroke-width="1.25"/>
+  <text x="904" y="403" class="tiny-pine">@convex-dev/</text>
+  <text x="904" y="419" class="tiny">rate-limiter (6 buckets)</text>
+
+  <!-- Connectors -->
+  <!-- Browser -> AssemblyAI Streaming -->
+  <path d="M 274 165 L 346 165" class="edge-pine" marker-end="url(#arr-pine)"/>
+  <text x="282" y="157" class="elbl">WSS PCM</text>
+
+  <!-- Browser -> Sentry -->
+  <path d="M 157 304 L 157 342" class="edge-dash" marker-end="url(#arr)"/>
+  <text x="165" y="328" class="elbl">scrubbed errors</text>
+
+  <!-- AssemblyAI Streaming -> Convex DB (via client upsertTurn) -->
+  <path d="M 616 165 L 652 165 L 652 330 L 704 330" class="edge" marker-end="url(#arr)"/>
+  <text x="622" y="156" class="elbl">Turn</text>
+
+  <!-- Browser -> Convex upload/actions (under top edge) -->
+  <path d="M 274 268 L 346 268" class="edge" marker-end="url(#arr)"/>
+  <text x="282" y="260" class="elbl">audio</text>
+
+  <!-- AssemblyAI LLM Gateway -> Proof-by-Quote Gate -->
+  <path d="M 616 254 L 664 254 L 664 217 L 704 217" class="edge-pine" marker-end="url(#arr-pine)"/>
+  <text x="621" y="246" class="elbl">JSON</text>
+
+  <!-- Proof-by-Quote Gate -> DB -->
+  <path d="M 792 278 L 792 292" class="edge-pine" marker-end="url(#arr-pine)"/>
+
+  <!-- Firecrawl -> DB (context) -->
+  <path d="M 616 383 L 664 383 L 664 346 L 704 346" class="edge" marker-end="url(#arr)"/>
+  <text x="621" y="375" class="elbl">md</text>
+
+  <!-- Footer caption -->
+  <text x="40" y="468" class="tiny">API keys stay server-side in Convex env vars · Browser receives only 60s scoped streaming tokens · 0 login wall for instant judge exploration</text>
+</svg>
