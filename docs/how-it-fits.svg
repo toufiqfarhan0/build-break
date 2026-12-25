@@ -124,26 +124,26 @@
   <text x="904" y="403" class="tiny-pine">@convex-dev/</text>
   <text x="904" y="419" class="tiny">rate-limiter (6 buckets)</text>
 
-  <!-- Connectors -->
-  <!-- Browser -> AssemblyAI Streaming -->
-  <path d="M 274 165 L 346 165" class="edge-pine" marker-end="url(#arr-pine)"/>
-  <text x="282" y="157" class="elbl">WSS PCM</text>
+  <!-- Connectors (exact runtime data flow) -->
+  <!-- Browser <-> AssemblyAI Streaming -->
+  <path d="M 274 165 L 346 165" class="edge-pine" marker-end="url(#arr-pine)" marker-start="url(#arr-pine)"/>
+  <text x="278" y="156" class="elbl">PCM / Turn</text>
 
   <!-- Browser -> Sentry -->
   <path d="M 157 304 L 157 342" class="edge-dash" marker-end="url(#arr)"/>
   <text x="165" y="328" class="elbl">scrubbed errors</text>
 
-  <!-- AssemblyAI Streaming -> Convex DB (via client upsertTurn) -->
-  <path d="M 616 165 L 652 165 L 652 330 L 704 330" class="edge" marker-end="url(#arr)"/>
-  <text x="622" y="156" class="elbl">Turn</text>
+  <!-- Browser -> Convex DB / Storage (upsertTurn & audio upload) -->
+  <path d="M 274 212 L 320 212 L 320 326 L 704 326" class="edge" marker-end="url(#arr)"/>
+  <text x="330" y="319" class="elbl">Turn + audio upload (direct to Convex)</text>
 
-  <!-- Browser -> Convex upload/actions (under top edge) -->
-  <path d="M 274 268 L 346 268" class="edge" marker-end="url(#arr)"/>
-  <text x="282" y="260" class="elbl">audio</text>
+  <!-- Convex Storage + Scheduler -> AssemblyAI STT / LLM Gateway -->
+  <path d="M 890 326 L 664 326 L 664 268 L 618 268" class="edge" marker-end="url(#arr)"/>
+  <text x="622" y="294" class="elbl">submit</text>
 
   <!-- AssemblyAI LLM Gateway -> Proof-by-Quote Gate -->
-  <path d="M 616 254 L 664 254 L 664 217 L 704 217" class="edge-pine" marker-end="url(#arr-pine)"/>
-  <text x="621" y="246" class="elbl">JSON</text>
+  <path d="M 616 244 L 664 244 L 664 217 L 704 217" class="edge-pine" marker-end="url(#arr-pine)"/>
+  <text x="621" y="236" class="elbl">JSON</text>
 
   <!-- Proof-by-Quote Gate -> DB -->
   <path d="M 792 278 L 792 292" class="edge-pine" marker-end="url(#arr-pine)"/>

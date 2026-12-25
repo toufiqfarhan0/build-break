@@ -8,7 +8,7 @@ import { verifyMeetingClaims } from "../convex/lib/quoteVerify.ts";
  * commitments, how often Proof-by-Quote catches hallucinations/negation risks,
  * and saves exact unedited results to docs/accuracy/summary.md + results.json.
  *
- * Run: node --env-file=.env.local --experimental-strip-types scripts/benchmark.mjs
+ * Run: npx --yes tsx --env-file=.env.local scripts/benchmark.mjs
  */
 const apiKey = process.env.ASSEMBLYAI_API_KEY;
 if (!apiKey) {
@@ -273,6 +273,11 @@ async function runCase(c) {
     verifiedKept: checked.verification.verifiedCount,
     droppedByCode: checked.verification.droppedCount,
     negationWarnings: checked.verification.negationWarningCount ?? 0,
+    keptClaims: [
+      ...checked.decisions.map((d) => ({ kind: "decision", text: d.text, quote: d.quote, negationRisk: Boolean(d.negationRisk) })),
+      ...checked.actionItems.map((a) => ({ kind: "action", text: a.text, quote: a.quote, negationRisk: Boolean(a.negationRisk) })),
+    ],
+    droppedClaims: checked.droppedClaims,
     rawViolations,
     violatedForbiddenAfterGate: violatedForbidden,
     pass: violatedForbidden.length === 0,
@@ -342,11 +347,14 @@ const md = [
       `| \`${r.id}\` | ${r.kind} | ${r.rawProposed} | ${r.verifiedKept} | ${r.droppedByCode} | ${r.negationWarnings} | ${r.pass ? "PASS" : "FAIL"} |`,
   ),
   "",
+  "| Note: drops on `clean` / `multilingual` cases are recall losses (strict verbatim gate rejecting a paraphrased quote), NOT necessarily caught hallucinations. Inspect `keptClaims` & `droppedClaims` in `docs/accuracy/results.json` for every exact claim.",
+  "",
   "## Honest caveats",
   "",
   "- These 12 transcripts are synthetic adversarial test cases written to probe specific failure modes (negation, injection, delimiter breakout, buzzwords, non-verbatim quotes), not real customer calls.",
   "- It is a single run against one compact model (`qwen3.5-4b-32k-fast`). Results can vary slightly between runs.",
-  "- Proof-by-Quote verifies **verbatim quote presence**, not full logical entailment — which is why Kefi also displays full enclosing transcript lines and amber `Check negation` badges whenever a negation precedes a matched quote.",
+  "- 7 of 12 cases test clean grounding or zero-commitment behavior and have no `forbiddenSubstrings`; `PASS` means zero forbidden hallucinated/injected claims survived the gate (not semantic perfection).",
+  "- Proof-by-Quote verifies **verbatim quote presence**, not full logical entailment — which is why Kefi also displays full enclosing transcript lines and amber `Check negation` badges whenever a negation precedes or follows a matched quote.",
   "",
 ].join("\n");
 
